@@ -107,8 +107,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Reads Cargo.lock and the advisory database. No build, no toolchain
-      # beyond what the action brings.
+      # Reads Cargo.lock and the advisory database; no build. Its log shows rustup's
+      # "toolchain is not installed" error first: that is the action probing before it
+      # installs the toolchain rust-toolchain.toml pins, not a failure.
       - name: cargo deny
         uses: EmbarkStudios/cargo-deny-action@v2
         with:

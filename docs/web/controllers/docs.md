@@ -66,7 +66,7 @@ inserts, and whoever serves it can decide for themselves whether that is worth a
 Cargo sets `CARGO_PKG_LICENSE` to the empty string for a package that declares no
 licence, and the derive faithfully turns that into `license: {name: "", identifier: ""}`
 — a required field carrying nothing and an `identifier` that is not a valid SPDX
-expression. Drop it rather than publish it. A real licence, if one is ever declared,
+expression. Drop it rather than publish it. A declared licence (this package's is MIT)
 has a non-empty name and survives.
 
 ## `const PAGE: &str = include_str!("docs.html");`
