@@ -4,11 +4,12 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.95.0"
 description = "HTTP API backend for a single-page web application"
+license = "MIT"
 publish = false
 
 # Dependencies are added when the code that uses them lands, not up front from
-# tech-stack.md. An unused crate is audit noise and compile time for nothing —
-# tech-stack.md stays the record of what is coming.
+# the tech-stack plan. An unused crate is audit noise and compile time for nothing —
+# the plan stays the record of what is coming.
 [dependencies]
 anyhow = "1.0"
 # Argon2id password hashing (D12, security.md §3, technical-spec §7). The `password-hash`
@@ -42,7 +43,7 @@ async-trait = "0.1"
 # stacks, and `cargo tree -i multer` shows axum as its only dependent. MIT, so the
 # `deny.toml` licence allow-list is satisfied; `cargo deny check` stays clean on it.
 #
-# Rejected — base64 in a JSON body, which is what the `HappyCompany` reference does
+# Rejected — base64 in a JSON body, which is what the .NET reference does
 # (`IUploadService.UploadFile(string extension, string content)` takes a base64 string).
 # Genuinely tempting: no new feature, no new parser on the request path, and it reuses
 # `controllers::validated`, so the boundary-validation seam is already built. It lost on three
@@ -126,7 +127,7 @@ futures-util = { version = "0.3", default-features = false }
 # through is the same crate and keeps resolving. `LengthLimitError` is the only item `src/`
 # names. Default features only; MIT, so the `deny.toml` allow-list is satisfied.
 http-body-util = "0.1"
-# JWT issue/verify for the HS256 access token (technical-spec §8, §14; tech-stack.md).
+# JWT issue/verify for the HS256 access token (technical-spec §8, §14).
 # One `sign` and one `verify` function wrap it (decision 3), so a later HS256 → RS256
 # move stays contained.
 #
@@ -247,7 +248,7 @@ redis = { version = "1.4", features = ["tokio-comp", "connection-manager"] }
 # integration. And **the adapter ships with no caller** (§21.1) — nothing in `src/` sends
 # an SMS today.
 #
-# **0.12, not the 0.13 that §11 and `tech-stack.md` name** — the same kind of deviation as
+# **0.12, not the 0.13 that §11 and the tech-stack plan name** — the same kind of deviation as
 # the validator 0.20/0.19 note below, and for a sharper reason. 0.13 exists (0.13.4), but
 # it removed the `rustls-tls` feature §11 fixes and left no equivalent: its rustls surface
 # is `rustls` (which turns on rustls's `aws-lc-rs` provider, pulling the `aws-lc-sys` C

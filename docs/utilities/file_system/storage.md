@@ -13,7 +13,7 @@ that slice is storage plumbing — the validated newtypes went to
 [`crate::core::services`] and its implementation to [`crate::services::general::upload`],
 because the former holds contracts only (file-upload technical-spec §1, whose table says
 `src/core/services/upload.rs` and whose dated amendment corrects it). **No
-`decisions.md` entry was needed**: one was anticipated *if* a module appeared, and none
+decision-log entry was needed**: one was anticipated *if* a module appeared, and none
 did, so the answer lives in that §1 and here rather than in a decision that decided
 nothing.
 
@@ -41,7 +41,7 @@ startup failure, not a Phase 3 500 (technical-spec §3).
 > `let dir = Path::new(&settings.directory);`
 
 Boot-only: called once, pre-bind, in the same startup-code category as `persistence::connect`'s
-eager connect. This filesystem I/O is not the request-path blocking CLAUDE.md rule 11
+eager connect. This filesystem I/O is not the request-path blocking CLAUDE rule 11
 targets — it runs once before the runtime serves anything (technical-spec §3).
 
 > `let probe = dir.join(format!(".write-probe-{}", std::process::id()));`

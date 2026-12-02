@@ -17,7 +17,7 @@ all-features = true
 
 [advisories]
 # RUSTSEC advisories. An ignore entry needs a comment naming the advisory, why it
-# does not apply here, and what removes it — the one entry below is the standard.
+# does not apply here, and what removes it — the first entry below is the standard.
 yanked = "deny"
 
 # RUSTSEC-2023-0071 (Marvin Attack) is a timing side-channel in the `rsa` crate's
@@ -33,10 +33,35 @@ yanked = "deny"
 # exit — it reintroduces an OpenSSL-derived C library (aws-lc-sys, `OpenSSL` licence)
 # that the rustls-first stance and this file's own [bans] and permissive license
 # allow-list both reject. cargo-deny ignore entries carry no `expires` field, so the
-# review date lives here: revisit by 2026-10-01, or sooner when auth next touches
-# jsonwebtoken.
+# review date lives here. Reviewed 2026-12-02: still unreachable, and jsonwebtoken
+# 12.0's `rust_crypto` still bundles `rsa`. Revisit by 2027-03-01, or sooner when auth
+# next touches jsonwebtoken.
+#
+# RUSTSEC-2026-0387 (crypto-bigint 0.5, timing variability in constant-time operations)
+# and RUSTSEC-2026-0620 (curve25519-dalek 4, an AVX-512 scalar-multiplication bug) arrive
+# by the same road: p256/p384 (ECDSA) and ed25519-dalek (EdDSA) are in that same
+# `rust_crypto` bundle, and no ES256, ES384 or EdDSA key is ever built here. The fixed
+# releases (crypto-bigint 0.7.6, curve25519-dalek 5.1) are semver-incompatible with
+# what elliptic-curve 0.13 and ed25519-dalek 2 require. Same exit, same review date.
+#
+# RUSTSEC-2026-0543 marks chrono unmaintained (https://github.com/chronotope/chrono/issues/1768):
+# no known vulnerability, and no maintained release to move to. chrono is a direct
+# dependency and sea-orm's timestamp type (`with-chrono`), used in 13 files under src/.
+# The exit is a move to `time` (sea-orm `with-time`) or `jiff`: a cross-cutting change
+# that gets its own spec. Revisit by 2027-03-01.
+#
+# Two more are ignored only by CI's cargo-audit step, because only cargo-audit sees them:
+# it reads Cargo.lock, which also locks optional dependencies this build never compiles,
+# while cargo-deny walks the resolved graph and never reaches them. RUSTSEC-2026-0459 is
+# a C SQLite CVE in libsqlite3-sys 0.37, locked for sqlx's SQLite driver (this backend
+# is Postgres-only; sqlx 0.9 caps it below the fixed 0.39). RUSTSEC-2026-0235 is rkyv
+# 0.7, locked for rust_decimal's `rkyv` feature, which nothing enables. Removed when
+# sqlx and rust_decimal move on; revisit by 2027-03-01.
 ignore = [
     { id = "RUSTSEC-2023-0071", reason = "HS256/HMAC-SHA256 only; this backend constructs no RSA key and reaches no RSA code path. `rsa` is linked but never invoked — it is pulled solely by jsonwebtoken 10.4's monolithic `rust_crypto` provider feature, which has no HS256-only subset that drops it, so the vulnerable RSA private-key timing path is unreachable. Removed when `rsa` ships a constant-time release clearing this advisory, or jsonwebtoken exposes an HMAC-only feature that drops `rsa`. The aws_lc_rs provider is not the exit: it reintroduces an OpenSSL-derived C dependency the rustls-first stance and this file's own bans and license allow-list reject." },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 via p256/p384 in jsonwebtoken's `rust_crypto` bundle; HS256 only, no ECDSA key is built. Same exit as RUSTSEC-2023-0071." },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4 via ed25519-dalek in jsonwebtoken's `rust_crypto` bundle; HS256 only, no EdDSA key is built. Same exit as RUSTSEC-2023-0071." },
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no known vulnerability and no maintained release; leaving it is a migration to `time` or `jiff` with its own spec. Revisit by 2027-03-01." },
 ]
 
 [licenses]

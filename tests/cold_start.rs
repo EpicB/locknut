@@ -1027,8 +1027,8 @@ enum PinRecord {
 
 /// The published cold-start budget, and therefore whether the eight below are pinned to
 /// anything. Stamped in task 7 with the run task 6 recorded on 2026-09-23 at commit `d0b225d`
-/// (clean tree). The eight below were checked against that commit's `config/` before stamping,
-/// so they are the configuration that run measured.
+/// of the pre-release history (clean tree). The eight below were checked against that commit's
+/// `config/` before stamping, so they are the configuration that run measured.
 const PIN: PinRecord = PinRecord::Published {
     date: "2026-09-23",
     commit: "d0b225d",

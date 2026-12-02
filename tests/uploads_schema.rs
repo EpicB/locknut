@@ -1,6 +1,6 @@
 //! **Migration tier** for `uploads`: the constraints the *database* enforces (tasks.md box 4,
 //! technical-spec §10.1 and §19). **Bare `§` references in this file are to
-//! `.agent-os/specs/2026-07-28-file-upload-endpoint/technical-spec.md`.**
+//! the `2026-07-28-file-upload-endpoint` technical spec.**
 //!
 //! Every assertion here is that **Postgres refuses a write**, not that the application declines
 //! to attempt one. `tests/lookups_schema.rs` is this suite's immediate sibling and states the

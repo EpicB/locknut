@@ -20,7 +20,7 @@ writes a log line about one.
 ## `pub struct RedisHandle`
 
 Wraps `redis::aio::ConnectionManager`, which pools and reconnects internally, so no
-separate pool crate is needed (tech-stack.md). Cheap to clone — the `Client` and the
+separate pool crate is needed. Cheap to clone — the `Client` and the
 manager cell are both `Arc`-backed and the config is a small value — so a clone is a
 handful of atomic bumps, which is what keeps `AppState: Clone` cheap.
 

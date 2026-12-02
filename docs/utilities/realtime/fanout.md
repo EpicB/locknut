@@ -86,7 +86,7 @@ one subscriber consumed it, on a ladder doubling from 1,000/s over eight rungs: 
 128,000 messages per second absorbed, with no probe lost, no probe-latency divergence, and the
 achieved rate still following the offered one on the top rung.** The ladder ran out of rungs
 before the subscriber ran out of headroom. The record is the dated amendment in
-`.agent-os/specs/2026-09-22-realtime-load-test/technical-spec.md`
+the `2026-09-22-realtime-load-test` technical spec
 (`## Amendment — 2026-09-22: recorded run`).
 
 **That figure is a lower bound and nothing else. It is not this channel's capacity**, and the

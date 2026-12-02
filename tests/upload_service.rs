@@ -1,6 +1,6 @@
 //! **Service tier** for `UploadService::store` (tasks.md box 14, technical-spec §19). **Bare
 //! `§` references in this file are to
-//! `.agent-os/specs/2026-07-28-file-upload-endpoint/technical-spec.md`.**
+//! the `2026-07-28-file-upload-endpoint` technical spec.**
 //!
 //! One claim, and it is criterion 24: **if writing the file fails, no record is left behind.**
 //! That is the whole of §11's insert-then-write-then-commit ordering stated as an observable

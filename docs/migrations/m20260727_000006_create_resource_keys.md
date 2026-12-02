@@ -83,7 +83,7 @@ bind (security §6 governs user input; a migration has none), exactly as the `us
 `languages` migrations explain.
 
 **The reference indexes `ResourceKeys.Key` not at all** — no unique constraint, no plain
-index (verified in `HappyCompany/Migrations.Production/.../AppDbContextModelSnapshot.cs`,
+index (verified in the reference's `AppDbContextModelSnapshot.cs`,
 where `Key` is a bare `text` property and the entity declares only `HasKey("Id")`). Two
 rows may therefore share a key there, and which value wins in a catalogue built from
 them is whatever order the query happened to return. That is an inconsistency to not

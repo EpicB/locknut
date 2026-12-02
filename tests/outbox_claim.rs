@@ -1,6 +1,6 @@
 //! **The claim tier** for `Repository<outbox_message::Entity, C>::claim_next` (tasks.md box 7,
 //! technical-spec §17 tier 3; spec.md §5 criteria 11 and 14). **Bare `§` references in this file
-//! are to `.agent-os/specs/2026-09-21-background-task-runner/technical-spec.md`.**
+//! are to the `2026-09-21-background-task-runner` technical spec.**
 //!
 //! `claim_next` is the one statement in the slice that decides *who sends a message*. Everything
 //! else in the worker is bookkeeping around its answer, so this file pins the whole of §5's

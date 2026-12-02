@@ -1,7 +1,7 @@
 //! **Router tier** for `POST /api/uploads`, against the real router `startup::build` assembles
 //! (file-upload spec.md criteria 1–3, 5–15, 18–22, 26, 27; technical-spec §19; tasks.md box 16).
 //! **Bare `§` references in this file are to
-//! `.agent-os/specs/2026-07-28-file-upload-endpoint/technical-spec.md`.**
+//! the `2026-07-28-file-upload-endpoint` technical spec.**
 //!
 //! The handler unit tests in `src/web/controllers/uploads.rs` pin what the handler does with a multipart
 //! body it has been *handed*, over a `MockIUploadService` that stores nothing. Only this file can

@@ -95,7 +95,7 @@ It stays for two reasons. It is the honest answer if lettre's builder ever gains
 mode — a version bump then changes nothing here, and the alternative is discovering the
 new branch by reading a panic. And deleting it means asserting that the `Result` `body`
 returns cannot fail, with an `unwrap` or an `expect`, on a path a handler reaches — which
-CLAUDE.md rule 1 forbids outright. Its unit test therefore drives this constructor
+CLAUDE rule 1 forbids outright. Its unit test therefore drives this constructor
 directly and says so; there is no input to [`build`] that would reach it.
 
 The library's own error is discarded rather than wrapped, for the reason
@@ -140,7 +140,7 @@ The third, driven through the constructor rather than through `build`: no input 
 `build` reaches it, and `message_rejected`'s own doc is where that is established
 against lettre 0.11.22 and why the branch is kept regardless. Faking an input that
 cannot exist would make this a test of a mock, and `#[ignore]` has no condition to
-name (CLAUDE.md rule 10), so what is asserted is what the branch guarantees: the
+name (CLAUDE rule 10), so what is asserted is what the branch guarantees: the
 value it returns, which is the half a caller logs.
 
 All three constructors return equal values by design — §14's `&'static str` field is

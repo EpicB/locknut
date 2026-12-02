@@ -77,7 +77,7 @@ burn the `(language, key)` pair forever — that language could never hold a val
 key again. Soft delete would not be soft.
 
 **The reference's index is not partial** (verified in
-`HappyCompany/Infrastructure.Persistence/.../ResourceValueExtensions.cs`, which is a bare
+the reference's `ResourceValueExtensions.cs`, which is a bare
 `HasIndex(prop => new { prop.LanguageId, prop.ResourceKeyId }).IsUnique()`, and in the
 production model snapshot, where it appears with no filter). Its `ResourceValue` implements
 `ISoftDeletion`, so it has precisely the trap above: soft-delete a value there and the pair

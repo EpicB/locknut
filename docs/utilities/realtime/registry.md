@@ -51,7 +51,7 @@ including the synchronised expiry wave that closes and reconnects every one of t
 that wave the canary probes saw a **p99 of 0.61 ms against a quiet p99 of 0.28 ms** — far
 under the trigger, which wanted ten times quiet (2.8 ms) *and* the 50 ms push budget, in an
 unsaturated window. The record is the dated amendment in
-`.agent-os/specs/2026-09-22-realtime-load-test/technical-spec.md`
+the `2026-09-22-realtime-load-test` technical spec
 (`## Amendment — 2026-09-22: recorded run`).
 
 **The other half is still a judgement, and it is the larger half.** The population was back
@@ -96,7 +96,7 @@ number.** The capacity run of **2026-09-22** (commit `845a1a3`, 10,000 connectio
 defaults) walked a doubling burst at a single connection on both delivery paths: **32 absorbed
 and 64 closed the connection with `4003`, identically on the local and the cross-instance
 path**, putting the true boundary in **(32, 64]**. The record is the dated amendment in
-`.agent-os/specs/2026-09-22-realtime-load-test/technical-spec.md`
+the `2026-09-22-realtime-load-test` technical spec
 (`## Amendment — 2026-09-22: recorded run`).
 
 That interval is **partly arithmetic**, and reading it as a discovery would overstate it: the

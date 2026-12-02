@@ -4,6 +4,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/EpicB/locknut/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/EpicB/locknut/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Rust 1.95" src="https://img.shields.io/badge/Rust-1.95-F97316?logo=rust&logoColor=white">
   <img alt="axum 0.8" src="https://img.shields.io/badge/axum-0.8-292524">
   <img alt="SeaORM 2.0" src="https://img.shields.io/badge/SeaORM-2.0-292524">
@@ -1563,9 +1564,10 @@ rotation will be set-and-restart, and this entry gets written then.
 ### The cold-start budget
 
 **The recorded run.** N = 10 runs of the `release` build under the production layering, on
-2026-09-23, at commit `d0b225d` with a clean tree, toolchain `1.95.0`. The machine was `rcvp`,
-an Intel Core i9-14900KF with 32 logical cores and `MemTotal` 32684628 kB, running Linux. In
-milliseconds, for the four durations defined in the table below:
+2026-09-23, with a clean tree and toolchain `1.95.0`, at a commit that predates this repository's
+published history. The machine was `rcvp`, an Intel Core i9-14900KF with 32 logical cores and
+`MemTotal` 32684628 kB, running Linux. In milliseconds, for the four durations defined in the
+table below:
 
 | Duration | min | median | max |
 |---|---|---|---|
@@ -1576,14 +1578,14 @@ milliseconds, for the four durations defined in the table below:
 
 `live_ms` and `ready_ms` are first 200s under a 5 ms probe interval, so either can be up to 5 ms
 late. `exit_ms` includes the start-up of the `kill` utility. The eight settings these durations
-depend on, as committed at `d0b225d`:
+depend on, as committed then (a test fails if the committed configuration drifts from them):
 
 ```text
 database.connect_timeout_secs=5 · database.min_connections=1 · redis.connect_timeout_secs=5 · auth.argon2_memory_kib=19456 · auth.argon2_iterations=2 · auth.argon2_parallelism=1 · realtime.shutdown_grace_secs=5 · worker.shutdown_grace_secs=5
 ```
 
 **Image numbers**, measured by hand on the same machine and day, are not the test's. The image was
-`locknut` built at `d0b225d`. It ran three times on the compose network, each time against a
+`locknut` built from that same commit. It ran three times on the compose network, each time against a
 fresh database, with `--tmpfs /app/uploads:uid=10001` because the image has no writable
 `/app/uploads` ([First deploy](#first-deploy)):
 
@@ -1712,7 +1714,7 @@ Individually:
 
 ```bash
 cargo fmt
-cargo lint                    # alias for clippy --all-targets -- -D warnings
+cargo clippy --all-targets -- -D warnings
 cargo test
 cargo test --test health      # one integration file
 ```
@@ -1985,8 +1987,11 @@ Conventions worth knowing first:
 - **Every DTO is `#[serde(rename_all = "camelCase")]`**: snake case in Rust, camel case on
   the wire.
 
-References such as (D28) point at entries in the project's architecture decision log, which
-is kept outside this repository.
+Comments and docs cite the project's planning notes, which are kept outside this repository:
+`(D28)` is an architecture decision, `technical-spec §4` a section of a feature spec and
+`tasks.md` box 7 a step in its task list, `security.md §2 [HARD]` (or `security §2`) a clause
+of a coding standard, and `CLAUDE rule 12` one of the twelve hard rules. The conventions above
+summarise the ones that matter most.
 
 ## License
 

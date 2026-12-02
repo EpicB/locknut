@@ -114,7 +114,7 @@ that formats the transport (or `AppState`) (security.md §1, §2).
 
 Read by both sends. It carried an `#[expect(dead_code)]` from the boot-wiring slice,
 written as an `expect` rather than
-an `allow` (CLAUDE.md rule 3) precisely so that the lint would fire an
+an `allow` (CLAUDE rule 3) precisely so that the lint would fire an
 unfulfilled-expectation warning the moment a send landed and prompt its removal. It
 landed; the attribute is gone.
 

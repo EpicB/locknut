@@ -1,0 +1,123 @@
+# The four checks scripts/ci.sh runs, in the same order and with the same commands,
+# plus a supply-chain gate (cargo-deny, cargo-audit). If the two drift, the local
+# gate stops predicting the remote one, which is the only thing making it useful.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A force-push mid-review should cancel the run it superseded rather than queue
+# behind it. Never cancel on main — every commit there keeps its own result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Debug symbols are build time and cache space for a stack trace nobody reads
+  # in CI.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: fmt / clippy / test / check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # Job-scoped, not top-level: the supply-chain job runs no tests and must not
+    # pay for a database. These are the values the integration harness reads; the
+    # credentials and ports match docker-compose.yml, so local and CI describe the
+    # same services. Local-only throwaway, not secrets. TEST_REDIS_URL uses 6379,
+    # not the local 6380: the override remap only exists on a developer's machine
+    # where 6379 is taken; the CI runner has no such conflict.
+    env:
+      TEST_DATABASE_URL: postgres://app:app@localhost:5432/app_dev
+      TEST_REDIS_URL: redis://localhost:6379
+
+    # cargo test includes an integration tier that connects to Postgres and Redis.
+    # Mirror docker-compose.yml's services — same images, same credentials, same
+    # healthchecks — so the runner reaches them at localhost once they are ready.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d app_dev"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      # compose's `command: redis-server --save "" --appendonly no` (disables
+      # persistence) is not expressible in an Actions service block and is moot for
+      # an ephemeral CI container that is discarded after the run — image, ports,
+      # and healthcheck are what the harness needs mirrored.
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # No toolchain input: rust-toolchain.toml pins it, and naming a version
+      # here would let CI and local silently diverge.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test
+
+      - name: cargo check
+        run: cargo check --all-targets
+
+  supply-chain:
+    name: audit / deny
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # audit-check publishes its report as a check run; the workflow default above
+    # is read-only, which would fail the job on a push to this repository.
+    permissions:
+      contents: read
+      checks: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Reads Cargo.lock and the advisory database. No build, no toolchain
+      # beyond what the action brings.
+      - name: cargo deny
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+
+      # cargo-audit cannot read deny.toml, so its ignores are listed here: the three
+      # vulnerabilities deny.toml ignores, plus two in Cargo.lock that cargo-deny never
+      # reaches. Reasons and review dates for all five are in deny.toml's [advisories].
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          ignore: RUSTSEC-2023-0071,RUSTSEC-2026-0387,RUSTSEC-2026-0620,RUSTSEC-2026-0459,RUSTSEC-2026-0235

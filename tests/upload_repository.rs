@@ -1,6 +1,6 @@
 //! **Entity and repository tiers** for `upload` (tasks.md boxes 3 and 5, technical-spec §19
 //! **[HARD]** for the first of them). **Bare `§` references in this file are to
-//! `.agent-os/specs/2026-07-28-file-upload-endpoint/technical-spec.md`.**
+//! the `2026-07-28-file-upload-endpoint` technical spec.**
 //!
 //! Two groups, in two sections, matching the two boxes:
 //!

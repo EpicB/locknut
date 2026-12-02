@@ -1,7 +1,7 @@
 //! **Migration tier** for `outbox_messages`: what the *schema* is and what the *database*
 //! refuses (tasks.md box 5, technical-spec §3 and §17 tier 2, `spec.md` criterion 16).
 //! **Bare `§` references in this file are to
-//! `.agent-os/specs/2026-09-21-background-task-runner/technical-spec.md`.**
+//! the `2026-09-21-background-task-runner` technical spec.**
 //!
 //! Three things live here, and none of them is a statement about the application:
 //!

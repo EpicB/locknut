@@ -45,7 +45,7 @@ from us.
 /// `send_password_changed`**, and a relay round trip is the whole of what that method adds to
 /// this function. This carried a `#[cfg_attr(not(test), expect(dead_code, …))]` for the one
 /// commit between the message landing and the seam being wired up — written as an `expect`
-/// rather than an `allow` (CLAUDE.md rule 3) so that the lint would report the attribute as
+/// rather than an `allow` (CLAUDE rule 3) so that the lint would report the attribute as
 /// stale the moment a caller arrived, and it did. That is the attribute working, and it is
 /// gone.
 pub(crate) fn build_password_changed_message(

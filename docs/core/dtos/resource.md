@@ -94,7 +94,7 @@ deliberately derives **no** `Deserialize`, because a serde-minted code is a seco
 only constructor that validates, and its module doc says so in as many words. A wire type
 holding one would reopen exactly that door. So what this module ships is the wire half, in the
 shape its two siblings already established: a `String`, carrying no rule, parsed by the handler
-into the newtype the service requires (CLAUDE.md — a disagreement between code and a document is
+into the newtype the service requires (a disagreement between code and a document is
 a bug in one of them, said rather than silently resolved).
 
 The obligation that leaves on the service is worth stating loudly, because getting it wrong is a

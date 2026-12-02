@@ -1,7 +1,7 @@
 //! **The body-limit matrix** — every route in the tree, against the cap its surface carries
 //! (file-upload spec.md criterion 16; technical-spec §4, §14.3; tasks.md box 15). **Bare `§`
 //! references in this file are to
-//! `.agent-os/specs/2026-07-28-file-upload-endpoint/technical-spec.md`.**
+//! the `2026-07-28-file-upload-endpoint` technical spec.**
 //!
 //! # Why this file exists
 //!

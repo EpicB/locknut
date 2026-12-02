@@ -265,7 +265,7 @@ async fn a_lookup_round_trips_through_the_repository_with_its_creation_audit_sta
 ///
 /// The edit runs through a **second** repository on the same transaction with a different
 /// actor, so an `updated_by` that had merely copied `created_by` would fail here. This is the
-/// column pair `HappyCompany`'s `Lookup` does not have — it exposes `PUT` while implementing
+/// column pair the .NET reference's `Lookup` does not have — it exposes `PUT` while implementing
 /// no updation interface, so an edit there is real and unattributable — and the reason this
 /// entity declares `Updatable` is that a lookup's `code` and `name` are genuinely editable, so
 /// "who last changed this, and when" is a real question (the entity's module doc,

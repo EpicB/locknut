@@ -46,7 +46,7 @@ Unlike [`super::refresh_token`] and [`super::password_reset_code`], which declin
 editable fields — `code` and `name` — so "who last changed this, and when" is a real
 question with a real answer.
 
-**Divergence from the reference, stated:** `HappyCompany`'s `Lookup` implements
+**Divergence from the reference, stated:** the reference's `Lookup` implements
 `ICreationInfo` and `ISoftDeletion` but **not** `IUpdationInfo`, while `LookupsController`
 exposes `PUT` and `LookupService.EditLookup` writes `Code` and `Name` through it. The edit
 is real and the audit trail is silent: the row changes and nothing records who changed it

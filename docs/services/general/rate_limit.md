@@ -71,7 +71,7 @@ here too.
 
 **Redis-backed, not per-instance** (D22): an in-memory counter multiplies every threshold
 by the replica count, so the per-account dimension would not hold under the horizontal
-scaling `mission.md` targets. **Fails closed on the three credential dimensions** (D22):
+scaling the project targets. **Fails closed on the three credential dimensions** (D22):
 for source, account and recipient, a cache that cannot answer yields
 [`AppError::RateLimited`], not admission — these are the credential endpoints, and a
 limiter outage that admitted every request would remove brute-force protection at exactly

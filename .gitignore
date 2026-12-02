@@ -19,7 +19,6 @@
 /.agent-os/
 /.claude/
 /.cargo/
-/.github/
 /CLAUDE.md
 
 # Local docker compose overrides. docker-compose.yml publishes 5432 and 6379; a

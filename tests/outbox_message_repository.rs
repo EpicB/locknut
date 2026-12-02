@@ -1,6 +1,6 @@
 //! **Entity and repository tier** for `outbox_message` (tasks.md box 5, technical-spec §17
 //! tier 2, testing.md `[HARD]`). **Bare `§` references in this file are to
-//! `.agent-os/specs/2026-09-21-background-task-runner/technical-spec.md`.**
+//! the `2026-09-21-background-task-runner` technical spec.**
 //!
 //! The **migration-backed round trip**: a row is written through [`Repository`] against a
 //! **real migrated database**, read back, and compared column by column. This is the specific,

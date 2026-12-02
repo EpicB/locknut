@@ -2,7 +2,7 @@
 //! `Worker::sweep` and `Worker::run` (tasks.md boxes 10, 15 and 17, technical-spec §17 tiers 6
 //! and 7; spec.md §5 criteria 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 19–23, 24, 25 and 28). **Bare
 //! `§` references in this file are to
-//! `.agent-os/specs/2026-09-21-background-task-runner/technical-spec.md`.**
+//! the `2026-09-21-background-task-runner` technical spec.**
 //!
 //! A **real [`Worker`]** — the production struct, over a real migrated Postgres, over a
 //! [`RepositoryFactory`] it built itself — driven one pass at a time against a test sender.

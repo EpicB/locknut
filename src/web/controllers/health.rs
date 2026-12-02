@@ -124,7 +124,7 @@ const READINESS_TIMEOUT: Duration = Duration::from_secs(2);
 /// One correction while the subject is open (db-driven-i18n technical-spec §18): D19 says
 /// of this revisit *"Flagged in `routes/health.rs` and here."* It was not — until this
 /// paragraph, nothing in this file mentioned the revisit, the read-through, or the
-/// provisional status of its 503, and the flag existed only in `decisions.md`. A reader
+/// provisional status of its 503, and the flag existed only in the decision log. A reader
 /// who trusted D19 and came here looking for it found three plain descriptions of current
 /// behaviour. This is that flag, arriving with the answer rather than the question.
 #[utoipa::path(

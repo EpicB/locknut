@@ -360,7 +360,7 @@ repository — the budget of pick-ups, the two delays that shape it, how often t
 looked at, how often the sweep runs, and how long a settled row is kept. Two are the
 pair only a *deployment* can answer, because only a deployment knows how slow its relay
 is: the send timeout and the lease that has to outlive it. One is the reference
-architecture's own switch (`IsEnabled`, in `HappyCompany/Utilities/Workflows/`), kept
+architecture's own switch (`IsEnabled`, in its workflow utilities), kept
 because a legal hold has to be able to stop deletion. The last is the shutdown grace.
 
 **Two things are deliberately not here.** The sweep's batch size is a constant in the
@@ -1648,7 +1648,7 @@ Supplied here for the same reason the database url is: environment-only, so
 
 `load` resolves committed files *and* `APP__*` environment variables, and a test
 that asserts on it has to control both. Changing this process's environment is
-not an option: `std::env::set_var` is `unsafe` in edition 2024 and CLAUDE.md
+not an option: `std::env::set_var` is `unsafe` in edition 2024 and CLAUDE
 rule 2 forbids `unsafe` here, and mutating it would race every other test in the
 binary regardless. `Command::env` / `Command::env_remove` are safe, so the test
 runs again in a child process that was *born* with the environment it needs.

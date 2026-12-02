@@ -382,7 +382,7 @@ any step is earned, and the flat attempt cap is unchanged, so nothing about ordi
 traffic gets harder. Fifty people behind one address with a five percent typo rate
 produce on the order of one failure per ten windows, against a threshold of ten in one.
 The residual cost is real and is not eliminated: a shared address under sustained attack
-does degrade for everyone behind it, for up to the ceiling. **A decisions.md entry
+does degrade for everyone behind it, for up to the ceiling. **A decision-log entry
 superseding that clause of D29 lands with this slice** — it is a later box of the same
 spec, and if this doc and that entry ever disagree, the entry is the record.
 
