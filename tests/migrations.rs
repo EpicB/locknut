@@ -321,17 +321,28 @@ fn a_failing_migrate_command_exits_non_zero() {
     // The URL points at port 1 with nothing listening, so the connection is refused
     // immediately — no long wait — and the two-character password keeps the literal under
     // the secret-scan hook's three-character threshold.
+    //
+    // The other settings the configuration requires are passed too. Left to a developer's
+    // `.env` they are missing on CI, and the process exits non-zero at the configuration
+    // instead — this test passing for the wrong reason, which the second assertion catches.
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_locknut"))
         .args(["migrate", "status"])
         // `load` reads `config/default.toml` relative to the working directory.
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .env("APP__DATABASE__URL", "postgres://app:ap@127.0.0.1:1/nope")
         .env("APP__DATABASE__CONNECT_TIMEOUT_SECS", "1")
+        .env("APP__REDIS__URL", common::test_redis_url())
+        .env("APP__AUTH__JWT_SECRET", common::TEST_JWT_SECRET)
         .output()
         .expect("the locknut binary runs");
 
     assert!(
         !output.status.success(),
         "migrate status against an unreachable database must exit non-zero"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("connecting to the database"),
+        "the process has to fail at the database, not before it:\n{stderr}"
     );
 }

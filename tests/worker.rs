@@ -3371,9 +3371,11 @@ const MIGRATION_STATUS_CHECKED: &str = "Checking migration status";
 /// works from outside the process: sqlx's `options` parameter on the URL, which Postgres applies
 /// as a `-c search_path=…` on connect.
 ///
-/// Every environment variable here is passed to the child and **nothing is written to `.env`**:
-/// the JWT secret the configuration requires is this suite's own test constant, supplied for the
-/// length of one process.
+/// Every setting the configuration requires is passed to the child and **nothing is written to
+/// `.env`**: the JWT secret is this suite's own test constant and the cache URL the suite's test
+/// cache, supplied for the length of one process. None may be left to `.env`, which the child
+/// reads from its working directory or any parent: a developer's copy fills the gap locally,
+/// and CI has none.
 ///
 /// The child runs at `debug`, with any ambient `RUST_LOG` removed. Both halves matter: the start
 /// line is INFO, so a child filtered to `warn` would pass this test for the wrong reason, and a
@@ -3391,6 +3393,7 @@ async fn a_subcommand_boots_the_binary_and_starts_no_delivery_worker() {
         .env("APP__DATABASE__URL", common::url_into_schema(&schema.name))
         .env("APP__DATABASE__CONNECT_TIMEOUT_SECS", "5")
         .env("APP__AUTH__JWT_SECRET", common::TEST_JWT_SECRET)
+        .env("APP__REDIS__URL", common::test_redis_url())
         .env("APP__OBSERVABILITY__LOG_LEVEL", "debug")
         .env_remove("RUST_LOG")
         .output()
