@@ -1,0 +1,1995 @@
+---
+source: tests/openapi.rs
+expression: document
+---
+{
+  "components": {
+    "responses": {
+      "Conflict": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorBody"
+            }
+          }
+        },
+        "description": "The write collided with a live row. `code` is `EMAIL_EXISTS` when a registration hit an address already in use, or `CONFLICT` for any other uniqueness collision. Retryable with a different value."
+      },
+      "Forbidden": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorBody"
+            }
+          }
+        },
+        "description": "Authenticated, but not entitled to this resource. `code` is `FORBIDDEN`. Retrying with the same credential will not help."
+      },
+      "InternalServerError": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorBody"
+            }
+          }
+        },
+        "description": "The request failed for a reason the caller cannot act on. `code` is `INTERNAL`. The cause is logged; the body never says whether it was the database, the disk, or an outbound provider."
+      },
+      "NotFound": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorBody"
+            }
+          }
+        },
+        "description": "No live resource matches. `code` is `NOT_FOUND`. A soft-deleted row reads the same as one that never existed."
+      },
+      "PayloadTooLarge": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorBody"
+            }
+          }
+        },
+        "description": "The request body exceeded the cap for this route. `code` is `PAYLOAD_TOO_LARGE`. The limit is applied before the method is matched, so any route can answer this."
+      },
+      "TooManyRequests": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorBody"
+            }
+          }
+        },
+        "description": "A rate limit was exceeded. `code` is `RATE_LIMITED`. Back off and retry; repeated failures on the credential endpoints lengthen the wait."
+      },
+      "Unauthorized": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorBody"
+            }
+          }
+        },
+        "description": "No usable credential. `code` is `UNAUTHENTICATED` when no valid access token accompanied the request, `INVALID_CREDENTIALS` when a sign-in did not authenticate, `INVALID_REFRESH_TOKEN` when a presented refresh token would not redeem, or `INVALID_OTP` when a password-reset code was rejected."
+      },
+      "UnprocessableEntity": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorBody"
+            }
+          }
+        },
+        "description": "The request did not survive validation at the boundary. `code` is `VALIDATION`, and `message` names the fields that failed and nothing else. A malformed or wrong-typed JSON body arrives here too, not as a 415."
+      },
+      "UnsupportedMediaType": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorBody"
+            }
+          }
+        },
+        "description": "The uploaded file's leading bytes matched no accepted type. `code` is `UNSUPPORTED_MEDIA_TYPE`. The declared content type is not consulted; renaming the file will not change the answer."
+      }
+    },
+    "schemas": {
+      "CreateLanguageRequest": {
+        "additionalProperties": false,
+        "description": "A new locale: its tag, its endonym, and its writing direction.\n\n`isDefault` is not accepted here — a new language is never the default, and a body that\ncarries the field, or any other unknown field, is rejected rather than ignored. Move the\ndefault with `PUT /api/admin/languages/{code}/default`.",
+        "properties": {
+          "code": {
+            "description": "The locale tag: lower case, 2 to 35 characters, letters and digits in hyphen-separated\nsubtags — `en`, `pt-br`, `zh-hant`.\n\nA malformed tag is rejected under the field name `lang`, the same name the catalogue\npath segment uses. Set once: a language's tag is never edited, so a wrong tag is a\nretire plus a create.",
+            "type": "string"
+          },
+          "isRtl": {
+            "description": "The writing direction. Required: an omitted `isRtl` is a 422, not a left-to-right\ndefault.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The endonym: 1 to 64 characters, and not blank once trimmed.\n\n\"Deutsch\", not \"German\" — the language picker is read by somebody who does not yet have\na language they can read the list in. Stored exactly as sent; it is display text.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "isRtl"
+        ],
+        "type": "object"
+      },
+      "CreateLookupRequest": {
+        "additionalProperties": false,
+        "description": "A new reference-data entry: the category it joins, its machine value, and its label.\n\nThe `id` is assigned by the server. Any field this type does not name — `id`, `createdBy`,\n`isDeleted` — is rejected rather than ignored.",
+        "properties": {
+          "code": {
+            "description": "The machine value: 1 to 64 characters matching `^[a-z0-9_-]+$`, lower-cased before it is\nstored, and unique within its category. A duplicate is a 409.",
+            "type": "string"
+          },
+          "lookupType": {
+            "description": "The category the entry joins: 1 to 64 characters of lower-case letters, digits, and\nunderscores — the same spelling the category read takes in its path.\n\nA malformed category is rejected under the field name `type`. Set once: an entry never\nmoves between categories, so an update body has no `lookupType`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The display text: 1 to 128 characters, and not blank once trimmed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lookupType",
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CreateResourceKeyRequest": {
+        "additionalProperties": false,
+        "description": "A new resource key and every translation of it, in one request.\n\nThe key and its translations are written together or not at all, so a key never appears in\na catalogue with no text behind it. The `id` is assigned by the server, and any field this\ntype does not name is rejected rather than ignored.",
+        "properties": {
+          "key": {
+            "description": "The identifier client code looks up: 1 to 128 characters, not blank, any text, and\nstored exactly as sent — case is never folded.\n\nMust be unique among live keys; a duplicate is a 409. Reusing a deleted key's spelling\nsucceeds.",
+            "type": "string"
+          },
+          "values": {
+            "$ref": "#/components/schemas/TranslationSet",
+            "description": "The translations: at most 100 entries. May be empty — that is a key with no text yet,\nwhich the listing renders as `\"values\": {}`.\n\nA rejection anywhere in the list names the field `values`, not the offending entry."
+          }
+        },
+        "required": [
+          "key",
+          "values"
+        ],
+        "type": "object"
+      },
+      "ErrorBody": {
+        "description": "The error envelope. Stable across every endpoint.",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail",
+            "description": "The failure. Present on every error response, at every status, and the only member."
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "ErrorCode": {
+        "description": "The stable string a client branches on.\n\nDistinct from the HTTP status: several errors can share a status while remaining\nseparately actionable. Clients match on this, never on the message.",
+        "enum": [
+          "NOT_FOUND",
+          "INVALID_SORT_KEY",
+          "EMAIL_EXISTS",
+          "CONFLICT",
+          "INVALID_CREDENTIALS",
+          "UNAUTHENTICATED",
+          "INVALID_REFRESH_TOKEN",
+          "INVALID_OTP",
+          "FORBIDDEN",
+          "VALIDATION",
+          "RATE_LIMITED",
+          "PAYLOAD_TOO_LARGE",
+          "UNSUPPORTED_MEDIA_TYPE",
+          "INTERNAL"
+        ],
+        "type": "string"
+      },
+      "ErrorDetail": {
+        "description": "The envelope's single member: the code a client branches on and a message it may show.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "What went wrong, as a stable identifier to branch on."
+          },
+          "message": {
+            "description": "A short human-readable explanation, for a developer or a log. Prose, not a contract:\nit may be reworded at any time, and it never carries a submitted value.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "ForgotPasswordRequest": {
+        "additionalProperties": false,
+        "description": "A request for a password-reset code: the address to send it to, and nothing else.\n\nAny other field is rejected rather than ignored. The endpoint answers 202 either way, so\nthis body never reveals whether the address names an account.",
+        "properties": {
+          "email": {
+            "description": "The address a code is requested for: at most 320 characters, trimmed and lower-cased\nbefore it is matched.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "description": "Always `\"ok\"`. The status code is the real answer; this makes the body parseable.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "LanguageSummary": {
+        "description": "A locale: the tag to ask for a catalogue with, and the two flags a client needs before it\nhas asked.\n\nThe body the language list returns an array of, and the body each administrator language\nwrite answers with. No language request body carries `isDefault` — the default moves only\nthrough its own endpoint.",
+        "properties": {
+          "code": {
+            "description": "The locale tag, always lower case: `en`, `pt-br`, `zh-hant`. This is the value to hand\nback as `{lang}` when asking for a catalogue.",
+            "type": "string"
+          },
+          "isDefault": {
+            "description": "Whether this is the default locale — which one to show a visitor who has expressed no\npreference. At most one language is ever the default.",
+            "type": "boolean"
+          },
+          "isRtl": {
+            "description": "Whether the locale is right-to-left, so a client can set `dir` without keeping a table\nof its own in step with this one.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The display name for a picker: the endonym — \"Deutsch\", not \"German\" — because the\npicker is read by someone who does not yet have a language they can read the list in.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "isRtl",
+          "isDefault"
+        ],
+        "type": "object"
+      },
+      "LoginRequest": {
+        "description": "A sign-in: the email and password presented for authentication.\n\nThe same `email` and `password` rules as a registration, so a password one accepted the\nother accepts too.",
+        "properties": {
+          "email": {
+            "description": "The account email, at most 320 characters, trimmed and lower-cased before it is\nmatched — so it is enough that it spells the same address it was registered with.",
+            "type": "string"
+          },
+          "password": {
+            "description": "The password: 8 to 128 characters, the same bounds registration applies.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
+      "LookupSummary": {
+        "description": "One entry of a reference-data category: what to show, and the id to edit it by.\n\nThe category is not echoed back — the request already named it.",
+        "properties": {
+          "code": {
+            "description": "The machine value to branch on: lower case, and unique within its category. Editable,\nso do not use it as an address.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The entry's identifier, and the address to edit or delete it by. Present because `code`\nis editable and so cannot be that address.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The display text. Not localized — a label that needs translating is a resource key, not\na lookup.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Page_ResourceKeyDetail": {
+        "description": "One page of results, and the number of rows the filter matched.\n\nThe body of every paged endpoint. Page count and \"is there a next page\" are not sent: they\nare `totalCount` and the page size that was asked for.",
+        "properties": {
+          "data": {
+            "description": "The rows of the page that was asked for, in the order the read returned them.\n\nAn empty page is `[]`, never `null`.",
+            "items": {
+              "description": "One string identifier and every live translation of it.\n\nThe element of the administrator resource-key listing, and the body the two resource-key\nwrites answer with.",
+              "properties": {
+                "id": {
+                  "description": "The key's identifier, and the address to replace its values or delete it by. The key\nitself is not the address: it is arbitrary text, including characters a path segment\ncannot carry.",
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "key": {
+                  "description": "The identifier client code looks up — `GENERAL_SAVE` — matched by exact equality, case\nand all. Never normalised, and never edited: a mis-spelled key is a delete plus a create.",
+                  "type": "string"
+                },
+                "values": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "The live translations, language tag to text, ordered by tag.\n\n`{}` rather than `null` when the key has no translations yet, so a client never has to\ntell an absent map from an empty one. A deleted translation is absent, and so is one in\na deleted language.",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "values"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totalCount": {
+            "description": "How many rows match the filter in total, before paging — not the length of `data`.\n\nThis and the page size that was asked for are everything a pager needs.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "ReadyChecks": {
+        "description": "Per-dependency verdicts: each is either `\"ok\"` or `\"unreachable\"`, never a raw error\nstring.\n\nThe database and the cache report here. Outbound mail and SMS do not — a relay being down\nis not a reason to take this instance out of rotation.",
+        "properties": {
+          "postgres": {
+            "description": "`\"ok\"` if the database answered within the probe timeout, `\"unreachable\"` otherwise.",
+            "type": "string"
+          },
+          "redis": {
+            "description": "`\"ok\"` if the cache answered within the probe timeout, `\"unreachable\"` otherwise.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "postgres",
+          "redis"
+        ],
+        "type": "object"
+      },
+      "ReadyResponse": {
+        "description": "The readiness body: an overall verdict and one per dependency.\n\nThe same shape for 200 and 503, so a probe parses it the same way either way and never\nmeets the error envelope on this endpoint.",
+        "properties": {
+          "checks": {
+            "$ref": "#/components/schemas/ReadyChecks",
+            "description": "One verdict per dependency, so a degraded answer says which."
+          },
+          "status": {
+            "description": "`\"ok\"` when every dependency answered, `\"degraded\"` when one did not — matching the\n200 or 503 the response carries.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ],
+        "type": "object"
+      },
+      "RefreshRequest": {
+        "description": "A presented refresh token: rotated by refresh, consumed by sign-out.\n\nA blank token is a 422 on both. An unusable one is a 401 `INVALID_REFRESH_TOKEN` on refresh,\nand the same 204 as a live one on sign-out.",
+        "properties": {
+          "refreshToken": {
+            "description": "The refresh token exactly as it was issued. Treat it as a credential: it is worth an\naccount.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refreshToken"
+        ],
+        "type": "object"
+      },
+      "RegisterRequest": {
+        "description": "A registration: the email, password, and display name a new account is created from.",
+        "properties": {
+          "email": {
+            "description": "The account email, at most 320 characters.\n\nTrimmed and lower-cased before it is stored, so two addresses that differ only in\nsurrounding space or letter case are the same account.",
+            "type": "string"
+          },
+          "fullName": {
+            "description": "The display name: 1 to 200 characters, and not blank.",
+            "type": "string"
+          },
+          "password": {
+            "description": "The password: 8 to 128 characters. No other composition rule is imposed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "fullName"
+        ],
+        "type": "object"
+      },
+      "ReplaceTranslationsRequest": {
+        "additionalProperties": false,
+        "description": "A resource key's whole translation set.\n\nA replace, not a merge: the submitted set becomes the key's set exactly, so a language\npresent before and omitted here loses its translation. An empty `values` removes them all.\nNeither `key` nor `id` is accepted — the key to replace is named by the path, and a key's\nspelling never changes.",
+        "properties": {
+          "values": {
+            "$ref": "#/components/schemas/TranslationSet",
+            "description": "The key's new translation set: at most 100 entries, under the same rules a create\napplies. May be empty, which removes every translation."
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "type": "object"
+      },
+      "ResetPasswordRequest": {
+        "additionalProperties": false,
+        "description": "A password reset: the address, the emailed code, and the new password, in one request.\n\nThere is no separate \"verify the code\" step. A body of the wrong shape is a 422 naming the\nfield; a well-shaped body with a code that does not authenticate is a 401 `INVALID_OTP`,\nwhich never says whether the address has an account. Any field other than these three is\nrejected.",
+        "properties": {
+          "code": {
+            "description": "The code from the email: exactly six ASCII digits. Anything else is a 422 and is not\ncounted against the code's attempt limit.",
+            "type": "string"
+          },
+          "email": {
+            "description": "The address the code was sent to: at most 320 characters, trimmed and lower-cased\nbefore it is matched.",
+            "type": "string"
+          },
+          "newPassword": {
+            "description": "The replacement password: 8 to 128 characters, the same bounds registration applies.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "code",
+          "newPassword"
+        ],
+        "type": "object"
+      },
+      "ResourceKeyDetail": {
+        "description": "One string identifier and every live translation of it.\n\nThe element of the administrator resource-key listing, and the body the two resource-key\nwrites answer with.",
+        "properties": {
+          "id": {
+            "description": "The key's identifier, and the address to replace its values or delete it by. The key\nitself is not the address: it is arbitrary text, including characters a path segment\ncannot carry.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "description": "The identifier client code looks up — `GENERAL_SAVE` — matched by exact equality, case\nand all. Never normalised, and never edited: a mis-spelled key is a delete plus a create.",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The live translations, language tag to text, ordered by tag.\n\n`{}` rather than `null` when the key has no translations yet, so a client never has to\ntell an absent map from an empty one. A deleted translation is absent, and so is one in\na deleted language.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "values"
+        ],
+        "type": "object"
+      },
+      "TokenPairResponse": {
+        "description": "The token pair returned by register, sign-in, and refresh.\n\nBoth tokens are live credentials. Send the access token as `Authorization: Bearer <token>`\nand keep the refresh token to exchange for a new pair when the access token expires.",
+        "properties": {
+          "accessToken": {
+            "description": "The access token, to be sent as `Authorization: Bearer <token>`.",
+            "type": "string"
+          },
+          "expiresIn": {
+            "description": "The access token's lifetime in seconds, so a client can refresh ahead of expiry\nwithout parsing the token.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "refreshToken": {
+            "description": "The refresh token, to be exchanged for a new pair. Returned once; store it safely.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accessToken",
+          "refreshToken",
+          "expiresIn"
+        ],
+        "type": "object"
+      },
+      "TranslationInput": {
+        "additionalProperties": false,
+        "description": "One entry of a translation set: a language, and this identifier's text in it.\n\nThe element both resource-key write bodies carry. A language is named by its tag, never by\nan id, and any field this type does not name is rejected rather than ignored.",
+        "properties": {
+          "lang": {
+            "description": "The locale this text is in: a language tag, lower case, 2 to 35 characters.\n\nA tag that names no live language is also a 422, and every tag in the body is resolved\nbefore the first write — so one unknown tag writes nothing at all.",
+            "type": "string"
+          },
+          "value": {
+            "description": "The translated text: 1 to 4096 characters, stored exactly as sent.\n\nWhitespace-only is accepted — a single space is a legitimate translation. An empty\nstring is not: to remove a language's translation, omit it from a replace body.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lang",
+          "value"
+        ],
+        "type": "object"
+      },
+      "TranslationSet": {
+        "description": "A translation set: a JSON array of at most 100 entries, each a language and its text.\n\nOne entry per language; two entries naming the same language are rejected.",
+        "items": {
+          "$ref": "#/components/schemas/TranslationInput"
+        },
+        "type": "array"
+      },
+      "UpdateLanguageRequest": {
+        "additionalProperties": false,
+        "description": "An edit to an existing locale: the two fields that can change.\n\nNeither `code` nor `isDefault` is accepted — a tag is immutable and the default moves only\nthrough its own endpoint. A body carrying either, or any other unknown field, is rejected\nrather than ignored. The language to edit is named by the path, never by the body.",
+        "properties": {
+          "isRtl": {
+            "description": "The writing direction. Required: this replaces the editable fields rather than patching\nthem, so an omitted `isRtl` is a 422 and not \"leave it alone\".",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The endonym: 1 to 64 characters, and not blank once trimmed — the same bounds a create\napplies.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "isRtl"
+        ],
+        "type": "object"
+      },
+      "UpdateLookupRequest": {
+        "additionalProperties": false,
+        "description": "An edit to an existing reference-data entry: the two fields that can change.\n\nNeither `lookupType` nor `id` is accepted — an entry never changes category, and the entry\nto edit is named by the path. A body carrying either, or any other unknown field, is\nrejected rather than ignored.",
+        "properties": {
+          "code": {
+            "description": "The machine value: 1 to 64 characters matching `^[a-z0-9_-]+$`, lower-cased before it is\nstored, and unique within its category — the same rule a create applies.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The display text: 1 to 128 characters, and not blank once trimmed — the same bounds a\ncreate applies.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
+      "UpdateProfileRequest": {
+        "additionalProperties": false,
+        "description": "A profile update: the new display name, and nothing else.\n\nAny other field is rejected rather than ignored, so a client that tries to set its own\n`role` or `email` here is told no.",
+        "properties": {
+          "fullName": {
+            "description": "The new display name: 1 to 200 characters, and not blank.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fullName"
+        ],
+        "type": "object"
+      },
+      "UploadResponse": {
+        "description": "A stored file: what was kept, as a client should describe it.\n\nNo storage name and no path — where the file lives on the server is not on the wire.",
+        "properties": {
+          "byteSize": {
+            "description": "The size of the file as written, in bytes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "contentType": {
+            "description": "The media type the server determined from the file's leading bytes — one of\n`image/jpeg`, `image/png`, or `application/pdf`. The declared `Content-Type` of the part\nis not consulted.",
+            "type": "string"
+          },
+          "createdOn": {
+            "description": "When the file was stored, as an RFC 3339 timestamp in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "filename": {
+            "description": "The name the file was sent under, echoed back exactly as sent, so a client can show the\nperson the name they chose. Display text only: it selects nothing on the server.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The upload's identifier — the only handle a client gets.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "contentType",
+          "byteSize",
+          "createdOn"
+        ],
+        "type": "object"
+      },
+      "UserProfileResponse": {
+        "description": "An account's profile: the five fields safe to show, and never a password hash.",
+        "properties": {
+          "createdOn": {
+            "description": "When the account was created, as an RFC 3339 timestamp in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "description": "The account email.",
+            "type": "string"
+          },
+          "fullName": {
+            "description": "The display name.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The account's numeric identifier.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "role": {
+            "description": "The account role, lower case: `\"user\"` or `\"admin\"`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "fullName",
+          "role",
+          "createdOn"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "description": "The access token from `POST /api/auth/login` or `POST /api/auth/register`, sent as `Authorization: Bearer <accessToken>`. It expires; `POST /api/auth/refresh` issues a fresh pair.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "The HTTP API behind the single-page application: identity, authorization, localization,\nreference data, and file upload.\n\nThis document is generated from the code that serves the requests, so it cannot describe a\nroute the server does not have.\n\n## Conventions\n\nEvery field on the wire is camelCase. Bodies are `application/json` unless an operation says\notherwise.\n\nEvery response carries an `x-request-id` header, 32 lowercase hexadecimal characters generated\nby the server for that request, to quote when reporting a failure.\n\n## Errors\n\nEvery failure, at every status, is the same envelope and nothing else:\n\n```json\n{ \"error\": { \"code\": \"NOT_FOUND\", \"message\": \"No such resource\" } }\n```\n\nBranch on `code`: it is a stable contract, while `message` is prose for a developer or a log\nand may be reworded without notice. The fourteen codes are `VALIDATION`, `NOT_FOUND`,\n`CONFLICT`, `EMAIL_EXISTS`, `INVALID_CREDENTIALS`, `UNAUTHENTICATED`, `INVALID_REFRESH_TOKEN`,\n`INVALID_OTP`, `FORBIDDEN`, `RATE_LIMITED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`,\n`INVALID_SORT_KEY`, and `INTERNAL`.\n\nThree responses come from the surface rather than from a handler, so they are described here\nonce instead of on every operation:\n\n- **405** — a path that exists, with a method it does not serve. Empty body.\n- **408** — the request timeout fired. Empty body, and no envelope: nothing handled the\n  request, so nothing produced a code.\n- **413** — a body over the cap for the route it was sent to. This one does carry the\n  envelope, with `PAYLOAD_TOO_LARGE`, and it can come back from any route whatever the\n  method, because the limit is applied before the method is matched: an oversized `POST` to\n  a `GET`-only path answers 413, not 405.\n\n## Authentication\n\n`POST /api/auth/register` and `POST /api/auth/login` return an access token and a refresh\ntoken. Send the access token on every operation marked as requiring it, as\n`Authorization: Bearer <accessToken>`.\n\n`POST /api/auth/refresh` consumes the refresh token presented to it and issues a fresh pair,\nso replace both stored tokens with what it returns — a refresh token redeems exactly once.\n\n`POST /api/auth/logout` consumes the refresh token presented to it and answers 204 whether\nor not it was live. It does not end the access token, which is accepted until it expires;\ndiscard both.\n\n## Realtime\n\nThere is a WebSocket at `/ws`, and it is deliberately not a path in this document: the\ncontract of a socket is its frames, and OpenAPI has no vocabulary for them. Connect with the\naccess token offered as a subprotocol value or sent as an `Authorization` header; it is\nverified before the upgrade completes. The frame shapes, the reconnect rules, and the\nheartbeat are in README §Realtime WebSocket.",
+    "title": "rust-backend",
+    "version": "<crate version>"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/admin/languages": {
+      "post": {
+        "description": "The code is the identifier and is fixed at creation — it cannot be edited afterwards, only the display name and the right-to-left flag can. A code already in use is a 409.",
+        "operationId": "create_language",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLanguageRequest"
+              }
+            }
+          },
+          "description": "The code, display name, and right-to-left flag.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageSummary"
+                }
+              }
+            },
+            "description": "The language was created."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add a language",
+        "tags": [
+          "localization"
+        ]
+      }
+    },
+    "/api/admin/languages/{code}": {
+      "delete": {
+        "description": "A soft delete: the row stops appearing in `GET /api/languages` and its catalogue stops resolving, but nothing is erased. Retiring a language that is already retired reads as a 404, exactly as one that never existed does.",
+        "operationId": "delete_language",
+        "parameters": [
+          {
+            "description": "The language code to retire.",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The language was retired. Empty body."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Retire a language",
+        "tags": [
+          "localization"
+        ]
+      },
+      "put": {
+        "description": "The code is immutable, so only the display name and the right-to-left flag can change; there is nothing here that could collide with another row. To move the default flag, use `PUT /api/admin/languages/{code}/default`.",
+        "operationId": "update_language",
+        "parameters": [
+          {
+            "description": "The language code to edit.",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLanguageRequest"
+              }
+            }
+          },
+          "description": "The new display name and right-to-left flag.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageSummary"
+                }
+              }
+            },
+            "description": "The updated language."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit a language's display name and direction",
+        "tags": [
+          "localization"
+        ]
+      }
+    },
+    "/api/admin/languages/{code}/default": {
+      "put": {
+        "description": "Moves the default flag in one transaction, so there is never a moment with two defaults or none. Takes no request body — the language named in the path is the whole instruction. Two administrators racing for the flag is a 409 for the one that loses.",
+        "operationId": "set_default_language",
+        "parameters": [
+          {
+            "description": "The language code to make default.",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The default flag now belongs to this language. Empty body."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Make this language the default",
+        "tags": [
+          "localization"
+        ]
+      }
+    },
+    "/api/admin/lookups": {
+      "post": {
+        "description": "The category is a field on the body, not a separate resource: posting to a category that does not exist creates it, and the list is whatever rows currently carry that category. A code already used within the same category is a 409; the same code under a different category is fine.",
+        "operationId": "create_lookup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLookupRequest"
+              }
+            }
+          },
+          "description": "The category, the code, and the display name.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupSummary"
+                }
+              }
+            },
+            "description": "The row was created."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add a row to a reference list",
+        "tags": [
+          "lookups"
+        ]
+      }
+    },
+    "/api/admin/lookups/{id}": {
+      "delete": {
+        "description": "A soft delete: the row stops appearing in `GET /api/lookups/{type}` but nothing is erased, so records that already reference it still resolve. A row that is already retired reads as a 404.",
+        "operationId": "delete_lookup",
+        "parameters": [
+          {
+            "description": "The row's integer identifier.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The row was retired. Empty body."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Retire a reference row",
+        "tags": [
+          "lookups"
+        ]
+      },
+      "put": {
+        "description": "Both fields are replaced. The category is fixed at creation and the body has no way to name it, but the code is editable — a new code that collides with another live row in the same category is a 409.",
+        "operationId": "update_lookup",
+        "parameters": [
+          {
+            "description": "The row's integer identifier.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLookupRequest"
+              }
+            }
+          },
+          "description": "The new code and display name.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupSummary"
+                }
+              }
+            },
+            "description": "The updated row."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit a reference row",
+        "tags": [
+          "lookups"
+        ]
+      }
+    },
+    "/api/admin/resource-keys": {
+      "get": {
+        "description": "One page of keys, each with every translation it currently has. `search` matches against the key. `pageIndex` is zero-based and `pageSize` is clamped to a ceiling, so asking for a larger page silently gets the ceiling rather than an error. A page past the end is an empty `data` array and a 200, with `totalCount` still reporting every matching key.",
+        "operationId": "list_resource_keys",
+        "parameters": [
+          {
+            "description": "A substring to match against the key, at most 128 characters. Omit it to list every\nkey. `%` and `_` are matched literally, not as wildcards.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The zero-based page number. Negative values are a 422; a page past the end is an empty\n`data` with a truthful `totalCount`, not a 404.",
+            "in": "query",
+            "name": "pageIndex",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many keys the page holds. Clamped to 200 rather than rejected, so asking for more\nis a 200 with 200 rows. `pageSize=0` is a truthful `totalCount` with no rows.",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ResourceKeyDetail"
+                }
+              }
+            },
+            "description": "One page of keys with their translations."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Browse the translation catalogue",
+        "tags": [
+          "resource-keys"
+        ]
+      },
+      "post": {
+        "description": "The key and its translations arrive together, so a key never exists with nothing behind it. Every language named in `values` must be a live language, and naming the same language twice is rejected rather than resolved to the last one. A key that already exists is a 409.",
+        "operationId": "create_resource_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateResourceKeyRequest"
+              }
+            }
+          },
+          "description": "The key and one translation per language.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceKeyDetail"
+                }
+              }
+            },
+            "description": "The key and its translations were created."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a key with its first translations",
+        "tags": [
+          "resource-keys"
+        ]
+      }
+    },
+    "/api/admin/resource-keys/{id}": {
+      "delete": {
+        "description": "A soft delete of the key and all of its translations at once, so no translation is left behind pointing at a key that is gone. The key stops appearing in every language's catalogue. A key that is already retired reads as a 404.",
+        "operationId": "delete_resource_key",
+        "parameters": [
+          {
+            "description": "The key's integer identifier.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The key and its translations were retired. Empty body."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Retire a key and every translation under it",
+        "tags": [
+          "resource-keys"
+        ]
+      }
+    },
+    "/api/admin/resource-keys/{id}/values": {
+      "put": {
+        "description": "A replacement, not a merge: a language present today and absent from the body is removed. Send the full set every time. Every language named must be a live language, and naming one twice is rejected. Two administrators replacing the same key at once is a 409 for the one that loses.",
+        "operationId": "replace_resource_values",
+        "parameters": [
+          {
+            "description": "The key's integer identifier.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceTranslationsRequest"
+              }
+            }
+          },
+          "description": "The complete translation set, one entry per language.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceKeyDetail"
+                }
+              }
+            },
+            "description": "The key with its new translation set."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Replace a key's whole translation set",
+        "tags": [
+          "resource-keys"
+        ]
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "description": "Always 202 with an empty body, whether or not the address has an account, and after the same elapsed time either way: this endpoint tells a caller nothing about who is registered. If the address does have an account, a six-digit code is emailed; it is single-use and expires.",
+        "operationId": "forgot_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "description": "The email address to send a code to.",
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted. Empty body, and the same answer for an address with no account."
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "summary": "Email a password-reset code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "description": "A wrong password and an address with no account are the same 401 with the same code and take the same time to answer, so neither the body nor the clock tells a caller whether an address is registered. Repeated failures lengthen the wait; one success clears it.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "description": "Email address and password.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPairResponse"
+                }
+              }
+            },
+            "description": "Signed in."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "summary": "Exchange credentials for a token pair",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "description": "Consumes the refresh token in the body, so it can no longer be rotated. The answer is 204 whether that token was live, already spent, unknown or expired. The access token issued with it is not ended: it is accepted until it expires (`expiresIn`). Discard both whatever the answer, a 429 included.",
+        "operationId": "logout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "description": "The refresh token to end.",
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Signed out, or there was nothing to sign out. Empty body."
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "summary": "Sign one device out",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "description": "The presented refresh token is consumed and a new pair issued, so store both of the returned tokens and discard the ones you sent. A token that is unknown, expired, or already spent is a 401 with `INVALID_REFRESH_TOKEN`; presenting a spent token is how a stolen one is noticed.",
+        "operationId": "refresh",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "description": "The refresh token to redeem.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPairResponse"
+                }
+              }
+            },
+            "description": "A fresh token pair; the presented token is now spent."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "summary": "Rotate a refresh token for a fresh pair",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "description": "Creates the account and returns an access token and a refresh token in one step, so a new user is signed in without a second round trip. The address is canonicalised to lower case before the uniqueness check, so two addresses that differ only in case are the same account.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "description": "Email address, password, and display name.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPairResponse"
+                }
+              }
+            },
+            "description": "The account was created and is signed in."
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "summary": "Create an account and sign in",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "description": "On success every refresh token for that account is destroyed and any open socket is closed, so every other session is signed out; a password-changed notice is queued in the same transaction. A wrong, expired, spent, or over-tried code is one 401 with `INVALID_OTP` — the body never says which.",
+        "operationId": "reset_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "description": "Email address, the six-digit code, and the new password.",
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The password was changed and every other session was signed out. Empty body."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "summary": "Set a new password using an emailed code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/languages": {
+      "get": {
+        "description": "The list an SPA needs before it can offer a language picker: code, display name, right-to-left flag, and which one is the default. Public, cached, and rate-limited per source address.",
+        "operationId": "languages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LanguageSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Every live language."
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "summary": "Every live language",
+        "tags": [
+          "localization"
+        ]
+      }
+    },
+    "/api/lookups/{type}": {
+      "get": {
+        "description": "Every live row in one category, ordered by display name. A category with no rows — including one that has never existed — is an empty array and a 200, not a 404: a list a client has not populated yet is empty, not missing. Public, cached, and rate-limited per source address.",
+        "operationId": "lookups",
+        "parameters": [
+          {
+            "description": "The lookup category to read.",
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LookupSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The category's live rows, in order. Empty if the category has none."
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "summary": "One named reference list",
+        "tags": [
+          "lookups"
+        ]
+      }
+    },
+    "/api/resources/{lang}": {
+      "get": {
+        "description": "A single flat object of key to translated string — the whole catalogue in one request, because an SPA needs all of it before it paints. Keys are whatever the catalogue holds and are not enumerated here. Public, cached, and rate-limited per source address.",
+        "operationId": "resources",
+        "parameters": [
+          {
+            "description": "A language code, as returned by `GET /api/languages`.",
+            "in": "path",
+            "name": "lang",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The catalogue, as one flat object of string values."
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "summary": "One language's whole translation catalogue",
+        "tags": [
+          "localization"
+        ]
+      }
+    },
+    "/api/uploads": {
+      "post": {
+        "description": "`multipart/form-data` with exactly one part, named `file`; a second part, a differently named part, or no part at all is a 422. The type is read from the file's leading bytes against a three-entry allowlist — PNG, JPEG, PDF — so the declared content type and the file name have no say in whether it is accepted. The stored name is generated by the server and is what the response returns. A deployment may switch uploads off — production does — and the route then answers a signed-in caller 404 with the same body any unknown path answers.",
+        "operationId": "upload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "description": "The `multipart/form-data` body of `POST /api/uploads`: exactly one part, named `file`.\n\nInlined into the operation rather than registered as a schema of its own — it describes a\nform, not a resource, and nothing else refers to it.",
+                "properties": {
+                  "file": {
+                    "description": "The file's bytes. Exactly one part with this name; a second part, a differently named\npart, or no part at all is a 422.",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "One part named `file`, carrying the file's bytes.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResponse"
+                }
+              }
+            },
+            "description": "The file was stored."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Upload one file",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "description": "Reads the profile of whoever the access token identifies. There is no way to ask for a different account's profile here: the identifier comes from the token, never from the request.",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "The caller's profile."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The signed-in account's own profile",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "description": "The display name is the only mutable field. An `email` or `role` key in the body is rejected rather than quietly ignored, so a client that believes it changed its own role finds out at once.",
+        "operationId": "update_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "description": "The new display name.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "The updated profile."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Update the signed-in account's display name",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/docs": {
+      "get": {
+        "description": "The reference you are reading, rendered in a browser: every operation with its parameters, its request and response shapes, and the errors it can answer. The page fetches the description from `/openapi.json` on this same origin and loads its renderer from a public content delivery network at a pinned version, checked against a hash, so a network that blocks that host will show an empty page and the raw document is still available at `/openapi.json`. It is a reading view: there is no console to send a request from and nowhere to enter a token, so nothing you could type here is stored, sent or displayed back. Public, and charged against the same per-source budget as the other public reads — a page load spends two units of it, one here and one on the description. A deployment may switch the documentation off, and this path then answers 404 with the body any unknown path answers.",
+        "operationId": "page",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {}
+            },
+            "description": "The rendered reference."
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "summary": "A browsable rendering of this API's description",
+        "tags": [
+          "docs"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "Answers 200 for as long as the process can serve a request at all. It deliberately does not touch Postgres or Redis, because a dependency being down is not a reason to restart this process; `/health/ready` answers that question. This operation has no failure response and never returns the error envelope.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "The process is up."
+          }
+        },
+        "summary": "Liveness: is this process running?",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "description": "Pings Postgres and Redis concurrently, each under its own two-second ceiling, and reports the two verdicts independently. Both reachable is 200; either one unreachable is 503, with the other's verdict still reported. The two statuses carry the same body, so a probe parses one shape either way, and neither carries the error envelope.",
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyResponse"
+                }
+              }
+            },
+            "description": "Both dependencies answered."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyResponse"
+                }
+              }
+            },
+            "description": "At least one dependency did not answer within the ceiling. Same body shape as the 200; `checks` says which."
+          }
+        },
+        "summary": "Readiness: can this process serve traffic right now?",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "description": "The document you are reading, served by the process it describes. It is generated from the code that answers the requests, so it cannot describe a route this server does not have, and it changes only when the API does. Public, and charged against the same per-source budget as the other public reads. A deployment may switch it off — production does — and it then answers 404 with the same body any unknown path answers, which is the only difference a client can observe.",
+        "operationId": "openapi_json",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The OpenAPI 3.1 document describing this API."
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "summary": "This API's own OpenAPI description",
+        "tags": [
+          "docs"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "description": "Registration, sign-in, token rotation, sign-out, and password reset.",
+      "name": "auth"
+    },
+    {
+      "description": "The signed-in account's own profile.",
+      "name": "users"
+    },
+    {
+      "description": "Public language and translation reads, and the administrator writes behind them.",
+      "name": "localization"
+    },
+    {
+      "description": "Named reference lists, one category at a time.",
+      "name": "lookups"
+    },
+    {
+      "description": "The translation catalogue, keyed and paged, for administrators.",
+      "name": "resource-keys"
+    },
+    {
+      "description": "File upload.",
+      "name": "uploads"
+    },
+    {
+      "description": "Liveness and readiness probes.",
+      "name": "health"
+    },
+    {
+      "description": "This API's own description, served by the process it describes.",
+      "name": "docs"
+    }
+  ]
+}

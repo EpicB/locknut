@@ -1,0 +1,84 @@
+# OpenTelemetry collector (contrib). Observability-stack spec §5, §8.1.
+#
+# Traces arrive over OTLP/HTTP from the service. Logs are read from the container
+# runtime's json-file logs, kept only for containers labelled logs.ship=true, and
+# shipped with the logged line unchanged as the body. Nothing inside the service's
+# JSON is parsed here; Loki's queries parse it.
+
+extensions:
+  # Read offsets survive a restart, so a restart resumes rather than re-ships or skips.
+  file_storage:
+    directory: /var/lib/otelcol/file_storage
+
+receivers:
+  # HTTP only. No gRPC receiver exists, so nothing listens on 4317.
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+  file_log:
+    include: [/var/lib/docker/containers/*/*-json.log]
+    # A file never seen before is read from its start, so a first run ships what
+    # rotation kept (50 MB x 5 per container). Known files resume from file_storage.
+    start_at: beginning
+    storage: file_storage
+    operators:
+      # Parses the json-file wrapper: `log` becomes the body, `time` the timestamp,
+      # `stream` the log.iostream attribute, and `attrs` stays an attribute map.
+      - type: container
+        format: docker
+        add_metadata_from_filepath: false
+
+processors:
+  # Drops every record not carrying the label. `attrs` exists only when the driver's
+  # `labels` option names a label the container carries, so Postgres, Redis and this
+  # stack's own containers never pass. A condition that errors drops the payload
+  # rather than letting it through.
+  filter/ship:
+    error_mode: propagate
+    log_conditions:
+      - 'log.attributes["attrs"]["logs.ship"] != "true"'
+
+  # The runtime keeps the trailing newline in `log`; the stored line is the line.
+  transform/body:
+    log_statements:
+      - 'replace_pattern(log.body, "\\n$", "")'
+
+  resource/service:
+    attributes:
+      - key: service.name
+        value: rust-backend
+        action: upsert
+
+  batch:
+    timeout: 5s
+    send_batch_size: 1024
+
+exporters:
+  otlp_http/tempo:
+    endpoint: http://tempo:4318
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+
+service:
+  extensions: [file_storage]
+  telemetry:
+    # The collector's own counters, for Prometheus. Bound to all interfaces inside the
+    # compose network; the port is not published.
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_http/tempo]
+    logs:
+      receivers: [file_log]
+      processors: [filter/ship, transform/body, resource/service, batch]
+      exporters: [otlp_http/loki]

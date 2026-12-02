@@ -1,0 +1,16 @@
+target/
+.git/
+.github/
+.env
+.env.*
+!.env.example
+.agent-os/
+.claude/
+HappyCompany/
+scripts/
+tests/
+README.md
+CLAUDE.md
+docker-compose.yml
+Dockerfile
+observability/

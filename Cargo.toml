@@ -1,0 +1,588 @@
+[package]
+name = "rust-backend"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95.0"
+description = "HTTP API backend for a single-page web application"
+publish = false
+
+# Dependencies are added when the code that uses them lands, not up front from
+# tech-stack.md. An unused crate is audit noise and compile time for nothing —
+# tech-stack.md stays the record of what is coming.
+[dependencies]
+anyhow = "1.0"
+# Argon2id password hashing (D12, security.md §3, technical-spec §7). The `password-hash`
+# and `rand` defaults stay on: they carry the PHC-string types, the constant-time
+# verifier, and `SaltString::generate`. `std` is added on purpose — it is what pulls
+# `getrandom` in through the `password-hash` → `rand_core` feature chain, so the CSPRNG
+# `OsRng` the per-hash salt is drawn from is reachable through argon2's own re-export
+# (`argon2::password_hash::rand_core::OsRng`) with no separate `rand` dependency. The
+# opaque refresh-token draw that needs `rand` in its own right arrives with a later box.
+argon2 = { version = "0.5", features = ["std"] }
+# Boxed-future desugaring for the `#[async_trait]` service traits (D15, technical-spec
+# §6). A native `async fn` in a trait is not dyn-compatible, so `Arc<dyn IAuthService>` /
+# `Arc<dyn IUserService>` in `AppState` (§11) cannot be formed from a trait using bare
+# `async fn`; async-trait rewrites each method to return a `Pin<Box<dyn Future>>`, which
+# is dyn-compatible. `mockall::automock` rides on the same desugaring to mock those traits
+# (D15). The per-call boxed future is one allocation, irrelevant beside the round trip it
+# precedes. MIT/Apache-2.0, so the `deny.toml` licence allow-list is satisfied.
+async-trait = "0.1"
+# Two features, one route each; both ride with their route rather than being pre-added.
+#
+# `ws` enables axum's built-in WebSocket support, which the realtime upgrade route
+# (`src/web/controllers/ws.rs`, technical-spec §6) is the only consumer of: nothing else in the
+# tree upgrades a connection, and Phase 4's registry/pub-sub is not built yet.
+#
+# `multipart` enables the `Multipart` extractor, which is how `POST /api/uploads` takes a
+# file (upload technical-spec §5). What it pulls in is `multer` 3.1.0 — the streaming
+# `multipart/form-data` parser axum wraps — and exactly that, nothing else: `cargo tree
+# -e normal` before and after this feature differ by one line, because all eight of
+# multer's own dependencies (`bytes`, `encoding_rs`, `futures-util`, `http`, `httparse`,
+# `memchr`, `mime`, `spin`) were already resolved by the axum, sqlx, and tungstenite
+# stacks, and `cargo tree -i multer` shows axum as its only dependent. MIT, so the
+# `deny.toml` licence allow-list is satisfied; `cargo deny check` stays clean on it.
+#
+# Rejected — base64 in a JSON body, which is what the `HappyCompany` reference does
+# (`IUploadService.UploadFile(string extension, string content)` takes a base64 string).
+# Genuinely tempting: no new feature, no new parser on the request path, and it reuses
+# `controllers::validated`, so the boundary-validation seam is already built. It lost on three
+# counts, of which the second is decisive. (1) Base64 inflates by a third, so a size cap
+# on the request body is not a size cap on the file — a 5 MiB request admits about 3.7 MiB
+# of file, and `upload.max_bytes` would mean something other than what it says. (2) The
+# whole body must be buffered *and then decoded into a second buffer* before anything can
+# be checked, which doubles the peak and is precisely the shape security.md §7 marks
+# [HARD] against — "size limits enforced while streaming, not after buffering". (3) The
+# reference takes the file's **extension** from the client alongside the content, which is
+# the wrong-but-plausible answer this slice exists to rule out: the type is decided by the
+# leading bytes and the declared value is not consulted at all (§7).
+#
+# Rejected — a raw body `POST` with the filename in a header. The simplest possible parse,
+# and it needs no feature at all. It lost because there is then no room for a second part
+# when one is wanted, and because it moves a client-controlled string into a header, where
+# header encoding rules and the log layer both get an opinion about it that a multipart
+# part's content disposition does not invite.
+axum = { version = "0.8", features = ["ws", "multipart"] }
+chrono = "0.4"
+# The first dependency added for operator ergonomics rather than function
+# (technical-spec §10). It parses the `migrate up|down|status` subcommands so an
+# operator running them under pressure gets `--help` and a rejected typo, instead of
+# a mistyped command silently falling through to "start the server". `derive` is the
+# only feature used; the rest of clap's surface stays off.
+clap = { version = "4.6", features = ["derive"] }
+config = "0.15"
+dotenvy = "0.15"
+# The `StreamExt` the Redis pub/sub subscriber pulls its messages through (realtime
+# technical-spec §11.3). `PubSub::split()` hands back a `PubSubStream` whose only interface is
+# `Stream` — `.next().await` on it is an extension-trait method, so the trait has to be
+# nameable from `src/`, which a dev-dependency does not allow.
+#
+# **A promotion, not an addition**, the same move `http-body-util` below made. It was already
+# a dev-dependency, and axum, redis, sea-orm, sqlx-core, lettre, hyper-util, reqwest and multer
+# all depend on it, so `cargo tree -e normal --target x86_64-unknown-linux-gnu` gains no crate
+# from this line: 336 before, 336 after. It is moved out of `[dev-dependencies]` rather than
+# duplicated, because normal dependencies are visible to test targets too — the `StreamExt`
+# the `tests/ws.rs` client reads its close frame through, and the `stream::pending` that
+# `tests/uploads.rs` builds a never-completing body from, keep resolving unchanged.
+#
+# `default-features = false` is what makes that "no crate" true, so it is load-bearing rather
+# than tidiness. The defaults are `std` + `async-await` + `async-await-macro`, and turning them
+# on is the one way this line *would* change the build: it pulls the `futures-macro`
+# proc-macro crate in for the `select!`/`join!`/`stream_select!` macros nothing here calls
+# (measured — 337 crates instead of 336). With them off the resolved feature set is exactly
+# what the other dependents already unify to (`alloc,futures-io,futures-sink,io,memchr,sink,
+# slab,std`), unchanged crate for crate and feature for feature; and `StreamExt::next` sits
+# behind no feature at all, so the subscriber compiles against the bare crate and does not
+# quietly depend on that unification.
+#
+# **The socket task deliberately does not use it** (§11.3), and this line is not permission
+# to change that. `src/utilities/realtime/socket.rs` selects over five sources — inbound frames, the
+# outbound queue, the heartbeat tick, the token deadline, the shutdown watch — with
+# `tokio::select!` over an owned `WebSocket`. No `StreamExt::split`, therefore no
+# `SplitSink`/`SplitStream` pair to keep in step, which is what holds all nine exit paths and
+# the single deregistration in one readable place.
+#
+# MIT/Apache-2.0, so the `deny.toml` licence allow-list is satisfied with no new exception.
+futures-util = { version = "0.3", default-features = false }
+# Names the error type a body-length refusal surfaces as, and nothing else (file-upload
+# technical-spec §5, §14.4). `POST /api/uploads` is capped twice — `RequestBodyLimitLayer`
+# for the declared `Content-Length` short-circuit and the matching `DefaultBodyLimit` for
+# the streamed size, both from `upload.max_bytes` (§4) — and *both* wrap the request body,
+# so a mid-stream refusal reaches the multipart parser wrapped twice:
+# `Limited` → `axum::Error` → `Limited` → `axum::Error` → `LengthLimitError`. axum's own
+# status mapping looks exactly one level deep — `status_code_from_multer_error` in
+# `axum-0.8.9/src/extract/multipart.rs` does
+# `downcast_ref::<axum::Error>().and_then(Error::source).and_then(downcast::<LengthLimitError>)`
+# — so with the second wrap it misses, `MultipartError::status()` is 500, and a body over the
+# cap sent *without* a `Content-Length` (which is what `Transfer-Encoding: chunked` produces
+# from every real client) answered 422 instead of the 413 §14.4 requires. `controllers::uploads`
+# therefore walks the whole source chain itself rather than trusting that status, and this
+# crate is where the type it walks for is named. **There is no re-export to use instead**:
+# axum and tower-http each only *mention* `http_body_util::LengthLimitError` in their docs.
+#
+# A **promotion, not an addition** — it was already a dev-dependency, and axum, axum-core and
+# tower-http all depend on it, so `cargo tree -e normal` gains no crate from this line. It is
+# moved out of `[dev-dependencies]` rather than duplicated, because normal dependencies are
+# visible to test targets too: the `BodyExt` the integration tests collect response bodies
+# through is the same crate and keeps resolving. `LengthLimitError` is the only item `src/`
+# names. Default features only; MIT, so the `deny.toml` allow-list is satisfied.
+http-body-util = "0.1"
+# JWT issue/verify for the HS256 access token (technical-spec §8, §14; tech-stack.md).
+# One `sign` and one `verify` function wrap it (decision 3), so a later HS256 → RS256
+# move stays contained.
+#
+# jsonwebtoken 10 replaced the 9.x direct-`ring` backend with a pluggable
+# `CryptoProvider`: sign/verify PANIC at runtime unless exactly one of `rust_crypto` or
+# `aws_lc_rs` is enabled (the `default` feature is `use_pem` only and installs no
+# provider), so a provider feature is mandatory, not optional. `rust_crypto` is chosen
+# over `aws_lc_rs`: it is pure Rust (all MIT/Apache-2.0, so `deny.toml`'s licence
+# allow-list is satisfied) and needs no C toolchain, whereas `aws_lc_rs` pulls
+# `aws-lc-sys` — an OpenSSL-licensed C build the licence allow-list would reject and the
+# rustls-first stance (security.md §8, §10) steers away from. `default-features = false`
+# drops `use_pem` (PEM/ASN.1 parsing only asymmetric keys need). Cost of `rust_crypto`,
+# flagged for infra-agent: the feature is a monolithic bundle, so it also pulls
+# `ed25519-dalek`/`p256`/`p384`/`rsa` this HS256-only use never exercises, and `rsa`
+# carries RUSTSEC-2023-0071 (Marvin timing side-channel, no fixed release) — unreachable
+# here because no RSA path runs, but `cargo deny`'s advisory gate will surface it and
+# needs a documented, expiring ignore (security.md §10), which is infra-agent's call.
+jsonwebtoken = { version = "10.4", default-features = false, features = [
+    "rust_crypto",
+] }
+# The outbound SMTP transport (D9/D15). This is the `EmailNotificationsEngine` seam:
+# the handle in `src/infrastructure/notifications/` wraps one `AsyncSmtpTransport<Tokio1Executor>`, built at
+# boot and held; Phase 3's templated sends hang off it without re-wiring configuration.
+# `default-features = false` is load-bearing, not tidiness — lettre's defaults pull
+# `native-tls`, and with it `openssl-sys`, which `deny.toml` BANS; rustls is the standard
+# here (security.md §8, §10). The features below are exactly that: the rustls-over-tokio
+# TLS stack, the SMTP transport itself, the local-hostname EHLO name, and the message
+# `builder` the password-reset send is constructed through.
+#
+# Do not add `tracing`. With it on, lettre's SMTP client logs the wire conversation at
+# DEBUG — `RCPT TO:<address>` and the `DATA` payload — which puts a recipient address and
+# a live six-digit OTP into log lines security.md §2 [HARD] forbids them from reaching.
+# The absence is a security property of this feature list, not an oversight
+# (spec 2026-07-26-password-reset-otp, technical-spec §7).
+lettre = { version = "0.11", default-features = false, features = [
+    "tokio1-rustls-tls",
+    "smtp-transport",
+    "builder",
+    "hostname",
+] }
+# Trace export over OTLP/HTTP (spec 2026-09-24-observability-stack, technical-spec §3, D85):
+# this entry, the two below it and `tracing-opentelemetry` further down. They run only when
+# `observability.otlp_endpoint` is set; with it empty, `src/utilities/logging/telemetry.rs` returns before any
+# of their code does (§3.7). Pinned as the newest set whose OTLP crate takes `reqwest` ^0.12
+# (§3.3, §18 #2): opentelemetry-otlp 0.32 and later need 0.13, which the `reqwest` entry
+# below declines. No `rt-tokio` on any of them, because the batch processor is the SDK's own
+# OS thread and never a task on our runtime (§3.4).
+#
+# Measured one crate at a time, in the order API → SDK → OTLP → bridge, with `cargo tree -e
+# normal --target x86_64-unknown-linux-gnu`: **338 before the four, 352 after (+14)**, split
+# per entry below. None of the fourteen has an advisory in `cargo audit` or `cargo deny
+# check`; the findings those report today are in other crates and predate these lines.
+#
+# This one is the API: the tracer, span and `KeyValue` types the SDK and the bridge share.
+# `trace` is the one signal used. `internal-logs` routes the SDK's own diagnostics (a failed
+# export at ERROR, a full queue dropping spans at WARN) through `tracing`, with the emitting
+# package's name as the target (`opentelemetry_sdk`, `opentelemetry-otlp`, …). They reach
+# stdout through the global filter and never reach the export, whose allowlist names
+# `rust_backend` and `tower_http` only (§3.1). Adds itself alone: 338 → 339. Apache-2.0.
+opentelemetry = { version = "0.31", default-features = false, features = [
+    "trace",
+    "internal-logs",
+] }
+# The OTLP exporter. `http-proto` is protobuf bodies over HTTP (§3.2); gRPC would bring `h2`,
+# which the `reqwest` note below keeps out. `reqwest-blocking-client` is the client the
+# exporter builds on a thread of its own and the batch thread then drives, off the runtime
+# (§3.4). Two things these features switch on that nothing here asked for (§18 #1):
+# `http-proto` enables the `metrics` feature of `opentelemetry` and `opentelemetry_sdk`
+# (compiled, never used: nothing builds a meter or a metrics exporter), and
+# `reqwest-blocking-client` enables `blocking` on our own `reqwest` too, by feature
+# unification (see the amended note there).
+#
+# Adds nine: 342 → 351. `opentelemetry-otlp`, `opentelemetry-http`, `opentelemetry-proto`,
+# `prost`, `prost-derive`, `tonic`, `tonic-prost`, `pin-project` and `pin-project-internal`.
+# `tonic` arrives only for `opentelemetry-proto`'s generated message types, with no
+# transport: `cargo tree -e normal -i h2`, `-i openssl-sys` and `-i native-tls` all find
+# nothing (§18 #9). The HTTP stack it rides on (reqwest, hyper, rustls) was already
+# resolved. Apache-2.0; `tonic` and `tonic-prost` are MIT, `prost` Apache-2.0, `pin-project`
+# Apache-2.0 OR MIT, all on the `deny.toml` allow-list.
+opentelemetry-otlp = { version = "0.31", default-features = false, features = [
+    "trace",
+    "http-proto",
+    "reqwest-blocking-client",
+    "internal-logs",
+] }
+# The SDK: the tracer provider, the thread batch span processor, the sampler and the
+# resource. `trace` and `internal-logs` as for the API above, and deliberately **not**
+# `rt-tokio`. Adds three: 339 → 342. `opentelemetry_sdk`, `futures-executor` (the batch
+# thread drives the exporter's future with it, no runtime needed) and `futures-macro`,
+# which that switches on inside the `futures-util` the tree already had. Apache-2.0;
+# the two `futures` crates MIT OR Apache-2.0.
+opentelemetry_sdk = { version = "0.31", default-features = false, features = [
+    "trace",
+    "internal-logs",
+] }
+# The process cache connection (D9/D14). `connection-manager` gives pooling plus
+# internal auto-reconnect, so no separate pool crate is needed — the handle in
+# `src/utilities/redis/` wraps one `ConnectionManager`. `tokio-comp` is the async-runtime bridge
+# onto tokio. No TLS feature yet: the cache is plain `redis://` locally and in CI, and
+# `rediss://` support (a `tls-*` feature) is a later concern, added with the first
+# deployment that needs it.
+# The CSPRNG for opaque refresh-token generation (technical-spec §8, security.md §3).
+# rand 0.9 is the version already resolved in the lock (pulled by axum's tungstenite),
+# so adding it as a direct edge introduces no new crate. In 0.9 `OsRng` lives at
+# `rand::rngs::OsRng` (re-exported from `rand_core`) and implements only the fallible
+# `TryRngCore`, so the entropy draw goes through `try_fill_bytes` and its `OsError` is
+# mapped the coarse-internal way. Default features carry `os_rng`, which is what makes
+# `OsRng` reachable; nothing else here needs shrinking.
+rand = "0.9"
+redis = { version = "1.4", features = ["tokio-comp", "connection-manager"] }
+# The outbound HTTP client the SMS channel is built on (technical-spec §10, §11). One
+# `reqwest::Client` is constructed at boot and held by `SmsClient` — a `Client` owns a
+# connection pool, and building one per send is the standard way to exhaust sockets.
+#
+# Two limits this entry must not overstate. **No provider is chosen and no account
+# exists** (§21.2, amended 2026-08-03): the request shape the client sends is provisional,
+# so this is an HTTP client that happens to have one caller-shaped use, not a provider
+# integration. And **the adapter ships with no caller** (§21.1) — nothing in `src/` sends
+# an SMS today.
+#
+# **0.12, not the 0.13 that §11 and `tech-stack.md` name** — the same kind of deviation as
+# the validator 0.20/0.19 note below, and for a sharper reason. 0.13 exists (0.13.4), but
+# it removed the `rustls-tls` feature §11 fixes and left no equivalent: its rustls surface
+# is `rustls` (which turns on rustls's `aws-lc-rs` provider, pulling the `aws-lc-sys` C
+# build the jsonwebtoken entry above rejects — for needing a C toolchain, which still
+# holds; its other ground has lapsed, because `aws-lc-sys` 0.43 no longer carries the
+# `OpenSSL` licence term and `cargo deny check` passes on it) or
+# `rustls-no-provider` (which compiles no provider at all, so `Client::builder().build()`
+# *panics* — `default_rustls_crypto_provider` in reqwest-0.13.4/src/async_impl/client.rs —
+# unless `CryptoProvider::install_default` is called first, which would mean adding
+# `rustls` as a third direct dependency). Both 0.13 paths also drop bundled roots entirely
+# and verify against the **system** trust store through `rustls-platform-verifier`, which
+# is the one root-store choice §11 rules out. 0.12.28 is current (published alongside
+# 0.13.4) and gives §11's intent exactly, reusing the rustls, ring and webpki-roots the
+# lock already carries rather than resolving a second TLS stack beside them.
+#
+# `default-features = false` is load-bearing here in the way it is for lettre above, and
+# for the version pinned: 0.12's `default-tls` **is** `native-tls`, so it pulls
+# `openssl-sys`, which `deny.toml`'s `[bans]` refuses. (Worth recording, since §11 states
+# it as a general fact: in 0.13 `default-tls = ["rustls"]`, so defaults there pull no
+# OpenSSL and `cargo deny check` passes on them — the ban catches this mistake on 0.12,
+# not on 0.13.)
+#
+# `rustls-tls` is the whole feature list. It expands to `rustls-tls-webpki-roots` +
+# `__rustls-ring`: the **bundled** Mozilla root set (`webpki-roots`, already in the lock
+# behind `deny.toml`'s CDLA-Permissive-2.0 exception) and the ring provider (already in the
+# lock via sqlx and lettre), matching lettre's `tokio1-rustls-tls`. Deliberately not
+# `rustls-tls-native-roots`: the runtime image is minimal and non-root, and a client that
+# reads the system trust store is one that fails in a stripped image for a reason nobody
+# enjoys diagnosing. No provider needs installing — with `__rustls-ring` reqwest falls back
+# to ring itself when no process default is set.
+#
+# **The request body carries PII, and raising a third-party log level captures it**
+# (technical-spec §13 hazard 2, security.md §2 `[HARD]`). `reqwest` and `hyper` emit
+# request detail at DEBUG and TRACE. Today's default filter — `log_level =
+# "info,rust_backend=debug"` — holds third-party crates at INFO, so nothing leaks. An
+# operator who sets `RUST_LOG=debug`, or adds `reqwest=debug`/`hyper=debug` to
+# `log_level` during an incident, is turning on logging of the recipient's phone number
+# and the message body. That is a documented hazard, not a mechanism: nothing here
+# prevents it, and this paragraph is where someone is expected to find out. It is the same
+# shape as the "do not add `tracing`" note on lettre, which is about `RCPT TO` and the OTP.
+#
+# Deliberately **not** enabled: `json` (§10 never reads the response body — the status code
+# is the entire classification), `charset` (only `text_with_charset` needs it, and nothing
+# calls it), `gzip`/`brotli`/`zstd`/`deflate` (nothing is decompressed), `cookies`,
+# `multipart`, `system-proxy`, `http2` (keeps `h2` out of the shipped binary; ALPN then
+# advertises `http/1.1` only, which every HTTP API speaks — one word to reverse if a
+# provider ever wants h2), and `blocking` (CLAUDE rule 11 — a blocking HTTP client inside
+# an async runtime is exactly the hazard that rule exists for). **`blocking` is on anyway**,
+# by feature unification: `opentelemetry-otlp`'s `reqwest-blocking-client` enables it on
+# this same `reqwest`, so `reqwest::blocking` is one `use` away from any handler. Not
+# listing it here does not keep it out of `src/`; the census in `tests/telemetry_export.rs`
+# does (observability-stack criterion 10). `http2` stays off. `RequestBuilder::form` and
+# `basic_auth`, which §10's request needs, are **not** behind features in 0.12:
+# `serde_urlencoded` is a non-optional dependency there. In 0.13 `form` moved behind a
+# feature — one more reason §11's feature list does not transfer across the version.
+#
+# MIT/Apache-2.0, so the `deny.toml` allow-list is satisfied with no new exception. What it
+# adds to `cargo tree -e normal --target x86_64-unknown-linux-gnu` is six crates — 330 to
+# 336: `reqwest`, `hyper-rustls`, `ipnet`, `try-lock`, `want`, and a second `tower-http`
+# (0.6.11 beside our 0.7.0, the only duplicate it introduces; `multiple-versions` is
+# `warn`). hyper, hyper-util, tower, rustls, tokio-rustls, webpki-roots, ring,
+# serde_urlencoded, base64, url, percent-encoding and http-body-util were all already
+# resolved by the axum, sqlx, lettre and tungstenite stacks.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+# The feature list is the whole SeaORM surface this crate relies on: Postgres over
+# sqlx, tokio + rustls, the derive macros, and the three value types the schema will
+# store. `default-features = false` declares that intent but does not shrink the
+# graph — sea-orm-migration 2.0 depends on sea-orm with defaults on, so rust_decimal,
+# time, and the streaming machinery arrive transitively regardless. Do not read their
+# presence in `cargo tree` as permission to use them.
+sea-orm = { version = "2.0", default-features = false, features = [
+    "sqlx-postgres",
+    "runtime-tokio-rustls",
+    "macros",
+    "with-chrono",
+    "with-uuid",
+    "with-json",
+] }
+# The `cli` default feature is deliberately off: it owns the binary's whole argument
+# surface and ours has a default command that is not a migration (technical-spec §10).
+sea-orm-migration = { version = "2.0", default-features = false, features = [
+    "sqlx-postgres",
+    "runtime-tokio-rustls",
+] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+# SHA-256 for the refresh-token storage hash (technical-spec §8, security.md §3): the
+# token is stored and looked up by its digest, never in plaintext. sha2 0.10 is already
+# in the lock transitively (jsonwebtoken's `rust_crypto` provider pulls it), so this is an
+# honest direct edge onto an already-present crate, not a new one. Its `Sha256::digest`
+# one-shot over the 32-byte token is microseconds — no `spawn_blocking` (that rule is for
+# Argon2). Hex encoding is done in-module, so no `hex` crate is added.
+sha2 = "0.10"
+# Constant-time byte comparison for the emailed reset code's stored hash (technical-spec
+# §2, §14 decision 9; security.md §3 "compare with a constant-time comparison"). Unlike
+# `refresh_tokens`, `password_reset_codes` is addressed by its **owner**, so the hash is
+# compared in Rust rather than matched by a unique index — and `==` on a 64-char hex
+# string short-circuits at the first differing byte, which is a byte-at-a-time timing
+# oracle on the hash, from which a six-digit preimage falls out in under a second (D32).
+# This is a **promotion, not an addition**: subtle 2.6.1 is already in `Cargo.lock`
+# transitively (argon2 → password-hash, and the `rust_crypto` JWT provider's
+# curve/digest crates), so the direct edge pins the version already resolved and adds
+# nothing to the graph. Pinned to the exact lock version so `cargo update` is not needed
+# and the lock does not churn. `ConstantTimeEq` is the only item used; no features are
+# enabled (`default-features` gives `std`, which is already on for every other
+# dependent). BSD-3-Clause, on the `deny.toml` allow-list. Hand-rolling the compare was
+# the alternative the ladder in §14 decision 9 allows only if the crate is genuinely
+# absent — it is not, and a hand-rolled one would be our own crypto primitive to keep
+# right (security.md §10: "does a few lines of our own do it?" — here, not better).
+subtle = "2.6.1"
+thiserror = "2.0"
+# `time`, `sync` and `net` are **declarations of what `src/` already calls**, not new
+# capability (background-task-runner technical-spec §13). Until this entry they were used
+# and undeclared, and the crate compiled only because other crates in the graph turn them
+# on and Cargo unifies features across it. `cargo tree -e features -i tokio` names the
+# accidental benefactors: `time` from axum, sqlx-core, reqwest, lettre, redis, tokio-stream
+# and tower/tower-http's `timeout`; `sync` from hyper, sqlx-core, redis, deadpool,
+# tokio-stream and tokio-util; `net` from axum's `tokio` feature, sqlx-core, reqwest,
+# lettre's `smtp-transport`, redis's `tokio-comp` and tokio-tungstenite's `connect`.
+#
+# What was used without being declared, so the list can be checked against the tree:
+#
+# - `time` — `timeout` (`src/main.rs:42`, `src/web/controllers/health.rs:130–131`,
+#   `src/utilities/redis/operations.rs:27`, `src/utilities/realtime/fanout.rs:80`), `Instant` and `sleep_until`
+#   under the response-time floor (`src/web/controllers/auth.rs:114`, :559), and `Instant` /
+#   `MissedTickBehavior` / `interval_at` / `sleep_until` / `timeout` in the socket loop
+#   (`src/utilities/realtime/socket.rs:138`).
+# - `sync` — `mpsc` and `watch` (`src/main.rs:41`, `src/web/startup.rs:12`,
+#   `src/utilities/realtime/socket.rs:137`), `mpsc` alone (`src/utilities/realtime/registry.rs:80`), and
+#   `OnceCell` (`src/utilities/redis/operations.rs:26`). `RwLock` is named only in `registry.rs`'s
+#   rejection note, not used — it rides in on the same feature and needs no separate case.
+# - `net` — `TcpListener` (`src/main.rs:39`), the listener `axum::serve` is handed.
+#
+# The failure being bought off: a dependency bump — or a feature list trimmed inside one
+# of the crates above, which is not this crate's to control — stops enabling one of the
+# three, and this crate stops building in a commit that touched none of the code involved,
+# with an error pointing at `tokio::time` rather than at the bump. A feature unified on by
+# accident is a build that depends on somebody else's manifest.
+#
+# This adds **no crate**: `mio`, `socket2`, `signal-hook-registry` and the rest are already
+# tokio's own dependencies in `Cargo.lock` at the feature set the graph resolves today, so
+# the lockfile diff for this commit is empty. `rt-multi-thread` (the runtime
+# `#[tokio::main]` builds), `macros` (`#[tokio::main]`, `#[tokio::test]`, `select!`) and
+# `signal` (the SIGTERM/SIGINT wait in `shutdown_signal`) are unchanged.
+#
+# Deliberately **not** `full`: it would also turn on `process`, `io-std` and `fs`, none of
+# which this crate calls — `src/services/general/upload.rs` argues at length for `spawn_blocking`
+# around `std::fs` in preference to `tokio::fs` — and the whole point of the entry is that
+# the declared list matches the code.
+tokio = { version = "1.53", features = [
+    "rt-multi-thread",
+    "macros",
+    "signal",
+    "time",
+    "sync",
+    "net",
+] }
+tower = "0.5"
+# `catch-panic`: answering a handler panic (D80). `set-header`: the three security headers (D102).
+tower-http = { version = "0.7", features = [
+    "trace",
+    "cors",
+    "timeout",
+    "limit",
+    "catch-panic",
+    "set-header",
+] }
+tracing = "0.1"
+# The bridge: a `tracing` layer that turns spans into OpenTelemetry spans for the SDK above
+# (observability-stack technical-spec §3.1, D85). It sits in the subscriber only when export
+# is on, under its own allowlist filter. Its defaults are off, which drops its metrics bridge
+# and its `log` integration; the layer's own defaults (source location, thread, busy and idle
+# time) are kept (§18 #8). Adds itself alone, the last of the four: 351 → 352. MIT.
+tracing-opentelemetry = { version = "0.32", default-features = false }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+# The OpenAPI document, derived from the code's own types (openapi-document
+# technical-spec §2, §11): `ToSchema` on each wire type, `#[utoipa::path]` on each
+# handler, and one root type in `src/web/controllers/docs.rs` that lists them. **Nothing uses it
+# yet** — this entry is the dependency on its own; the derives arrive with the schemas
+# box and the root with the one after it. What it buys over the alternatives below is
+# that the seventeen DTOs cannot describe themselves wrongly: the schema is generated
+# from the same struct the responder serializes.
+#
+# The router is **not** touched by it, which is what the feature list is chosen for.
+# `src/web/startup.rs`'s `.route("literal", get(handler))` calls stay exactly as they are,
+# because three source-scanning censuses read that file for `.route(` literals
+# (`tests/common/mod.rs`'s `declared_route_paths`, called from `tests/rate_limit.rs`,
+# `tests/admin_matrix.rs` and `tests/body_limits.rs`) and they are the D62 instrument
+# for D72, D49 and D46 respectively.
+#
+# `axum_extras` is the derive's axum awareness **without** any router wrapper: it is what
+# lets `#[utoipa::path]` read an `axum::extract::Path` tuple and a `Query<T>` for their
+# parameter names instead of each one being spelled by hand. Inside `utoipa-gen` it turns
+# on `regex` and `syn/extra-traits`, both already resolved by the graph. `chrono` teaches
+# the schema derive that a `DateTime<Utc>` is `string` / `date-time` rather than an opaque
+# object — every DTO carrying a timestamp depends on it.
+#
+# **`preserve_order` is deliberately off**, and off is the answer for the committed
+# document snapshot rather than a deferral of it. With it off, every map in the document
+# model is a `BTreeMap` — `ObjectPropertiesMap` (utoipa-5.5.0/src/openapi/schema.rs:906),
+# `PathsMap` (src/openapi/path.rs:17), and the `schemas` / `responses` / `security_schemes`
+# maps beside them — so properties serialize in alphabetical order, the same order on
+# every run and every machine, which is exactly what a snapshot needs. Turning the feature
+# on swaps alphabetical order for **declaration** order: a readability choice, not a
+# stability one, and one that makes reordering two fields in a DTO a snapshot diff. The
+# single `HashMap` in the model is `Extensions`, the `x-` vendor extensions
+# (src/openapi/extensions.rs:25); nothing here declares one, and if one is ever added
+# *that* is the unstable order to fix — not with this feature, which does not touch it.
+#
+# **Two crates, measured.** `cargo tree -e normal --target x86_64-unknown-linux-gnu` is
+# 336 before this line and 338 after: `utoipa` and the `utoipa-gen` proc-macro, nothing
+# else. Its `indexmap`, `serde`, `serde_json`, `regex`, `syn`, `proc-macro2` and `quote`
+# were all already resolved by the axum, sqlx, validator and serde stacks. MIT/Apache-2.0,
+# so the `deny.toml` licence allow-list is satisfied with no new exception, and neither
+# `cargo deny check` nor `cargo audit` has an advisory against either crate — the findings
+# those two report today are in other crates and predate this line.
+#
+# Rejected — **utoipa-axum**, the same project's router integration
+# (`OpenApiRouter::routes(routes!(handler))`): one place per path instead of two, at the
+# price of replacing every `.route("literal", …)` in `src/web/startup.rs` and blinding all three
+# censuses above to gain one. *Reopens if* the scanner is rewritten to read the new call
+# form, which is a change to the D62 instrument and needs its own reasoning.
+#
+# Rejected — **aide**, a router-introspecting generator: the document could not disagree
+# with the router, at the price of a different router API through the whole of
+# `src/web/startup.rs`, the same blinding, and a second ecosystem's schema derive (`schemars`)
+# beside this one. *Reopens if* the router is ever rebuilt.
+#
+# Rejected — a **hand-written `openapi.json`**, checked in: no dependency and total
+# control of the prose, but a census can check paths and methods and cannot check that
+# `fullName` is still a string or `expiresIn` still an integer. The DTOs would exist twice
+# with nothing tying them, and the drift would be silent. No condition reopens it.
+#
+# Rejected — **utoipa-swagger-ui**, the renderer companion: its `build.rs` downloads
+# `https://github.com/swagger-api/swagger-ui/archive/refs/tags/v5.17.14.zip` at build time
+# (utoipa-swagger-ui-9.0.2/build.rs:21-50, overridable by `SWAGGER_UI_DOWNLOAD_URL`), which
+# is a build input outside `Cargo.lock`'s checksums and outside this repo's crates.io-only
+# `[sources]` in `deny.toml` — and a network fetch inside `docker build`. Rejected on the
+# supply chain whatever D74 decides about a page; a page, if one is ever served, pins its
+# renderer by URL with `integrity`, where the gate can see it.
+utoipa = { version = "5.5", features = ["axum_extras", "chrono"] }
+# Boundary validation of request DTOs before any service is called (security.md §5
+# [HARD], code-style §12): bounded string lengths and an email shape, checked at the HTTP
+# edge so a service may assume its inputs are well-formed. `derive` is the one feature
+# used — it enables `#[derive(Validate)]` and the `#[validate(...)]` attributes; the
+# `email`/`length` rules the DTOs use are in the crate core, so `card`/`unic`/`phone` stay
+# off. Its transitive `idna`/`regex`/`url` are already in the lock (pulled by the sqlx and
+# tungstenite stacks), so this adds no new crate for the email check. MIT-licensed, so the
+# `deny.toml` allow-list is satisfied.
+#
+# 0.20, not the 0.19 the spec box named: 0.19's `validator_derive` pulls the now-unmaintained
+# `proc-macro-error2` (RUSTSEC-2026-0173, advisory dated after the box was written), which
+# `cargo deny` rejects; `validator_derive` 0.20.1 dropped it for the maintained
+# `proc-macro-error3`. The `#[derive(Validate)]` API the DTOs use is unchanged between the two.
+validator = { version = "0.20", features = ["derive"] }
+
+[dev-dependencies]
+# `futures-util` was here and is now a normal dependency (see its entry above): the
+# subscriber needs `StreamExt` from `src/`, and a normal dependency is visible to test
+# targets, so the `tests/ws.rs` client keeps resolving it without a second entry.
+
+# Snapshot assertions for the readiness `checks` shape (tests/health.rs): the JSON
+# body is pinned to a committed snapshot so a stray `smtp`/`sms` field fails the
+# test instead of passing silently. `json` selects the JSON snapshot format; the
+# default `redactions`/`ron`/`yaml` surface stays off. Test-only.
+insta = { version = "1.48", features = ["json"] }
+# Mocks the `#[async_trait]` service traits so a handler test substitutes
+# `MockIAuthService` / `MockIUserService` for the real service and exercises the failure
+# paths without a database (D15, technical-spec §6, testing.md). It is named only under
+# `#[cfg_attr(test, mockall::automock)]`, so a dev-dependency is correct: the resolver (v3)
+# keeps dev-dependency features out of the normal build, so the mock machinery cannot reach
+# the release binary — the same reasoning as the `sea-orm` `mock` dev-dependency below.
+mockall = "0.13"
+proptest = "1.11"
+# `mock` only for test targets. Resolver v3 keeps dev-dependency features out of the
+# normal build, so `MockDatabase` cannot reach the release binary.
+sea-orm = { version = "2.0", default-features = false, features = ["mock"] }
+# A WebSocket *client* for tests/ws.rs to drive the `GET /ws` upgrade against the
+# real router. `default-features = false` is load-bearing: it drops the default
+# `handshake`-only set so the features are exactly `connect` (the `connect_async`
+# entry point, which pulls `stream` + `handshake`) and nothing else — none of the
+# `native-tls`/`rustls-tls-*` backends, so no `openssl-sys` for `deny.toml`'s ban to
+# catch. The test server is plaintext `ws://localhost`; a client needs no TLS. The
+# 0.29 pin tracks the version axum's `ws` feature already pulls, so the test client
+# and the server share one tungstenite rather than duplicating it.
+tokio-tungstenite = { version = "0.29", default-features = false, features = [
+    "connect",
+    "handshake",
+] }
+tower = { version = "0.5", features = ["util"] }
+# A real local HTTP server for `tests/sms.rs` to point `SmsClient` at (technical-spec §11,
+# §19). The first mock-server dependency in the project, and the crate `testing.md`'s
+# mocking table names for "Outbound HTTP (SMS, OAuth)" with the rationale "a real local
+# server; tests the actual client, including timeouts and error statuses".
+#
+# That rationale is why it is not a hand-rolled `tokio` listener, which would add no crate
+# at all: criterion 18 asserts the request **shape** — method, path, the basic-auth header,
+# the three form fields — which wants body and header matchers, and criterion 20 asserts
+# the client's timeout, which needs a server that *delays* rather than one that answers.
+# Hand-rolled, both are a small state machine of our own to keep right, in the test tier
+# where a bug looks like a product bug.
+#
+# It binds a real loopback port per `MockServer::start`, which is the entire reason the
+# SMS `base_url` is configuration rather than a constant (§10) — not multi-provider
+# support. Test-only and structurally so: resolver v3 keeps dev-dependency features out of
+# the normal build, the same reasoning as the `sea-orm` `mock` entry above — `cargo tree
+# -e normal` is unchanged by this line. In the test tier it adds eight crates
+# (`assert-json-diff`, `deadpool`, `deadpool-runtime`, `futures`, `futures-executor`, `h2`,
+# `num_cpus`, `wiremock`); `h2` is wiremock's, through hyper's `http2` feature, not the SMS
+# client's. All MIT/Apache-2.0, so the `deny.toml` allow-list is satisfied with no new
+# exception.
+wiremock = "0.6"
+
+# tests/main.rs is src/main.rs's unit tests (D99), compiled into the binary through #[path].
+# Claimed here so Cargo does not also build it as an integration test; test = false keeps it
+# out of `cargo test` and of every --all-targets build.
+[[test]]
+name = "main"
+path = "tests/main.rs"
+test = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+# Deliberately not panic = "abort". A panic unwinds no further than the task it happened
+# on, so the process and every other in-flight request survive, where aborting would take
+# all of them down. What the panicking request's own client is answered is decided by the
+# layer stack in `src/web/startup.rs` (D80). `tower-http`'s catch-panic layer works only
+# under unwinding, which is the other reason this setting stays as it is.
+
+[profile.dev]
+# The dependency graph is the slow part of a debug build and it does not change.
+# Optimising it once costs a slow first build and buys fast test runs after.
+opt-level = 0
+
+[profile.dev.package."*"]
+opt-level = 2

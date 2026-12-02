@@ -1,0 +1,82 @@
+# The local profile's entry point, named after the root file:
+#
+#   docker compose -f docker-compose.yml -f observability/local.yaml \
+#     --profile observability up -d --build
+#
+# Add `-f docker-compose.override.yml` after the root file if you have one: naming any
+# file with -f stops compose merging the override automatically.
+#
+# It holds every service of the local profile: the stack, by include, and the
+# containerised service, `app`, below.
+#
+# Why this file exists: the root file cannot include the stack, because compose
+# interpolates every service before it filters by profile, so the stack's required
+# GRAFANA_ADMIN_PASSWORD would fail a plain `docker compose up` (spec §8.6's flip,
+# §18 #17). And the stack cannot be named with -f, because a second -f file's
+# relative paths resolve against the first file's directory. An `include` resolves
+# the included file's paths against its own directory, which keeps compose.yaml the
+# same file the deploy-pipeline folder includes.
+#
+# Why `app` is here and not in the root file: in the root file, the root file alone
+# with `--profile observability` would build and start `app` by itself, exporting to
+# a collector that is not there, and look like success. Here, the root file's profile
+# holds nothing, and `app` still never sits in compose.yaml, the file the deploy
+# pipeline includes (spec §8.3).
+#
+# Paths in this file, the include's and `build:` alike, resolve against the project
+# directory (the repository root, the first -f file's), not against this file's.
+
+include:
+  - observability/compose.yaml
+
+services:
+  # The service as the image runs it, for the observability profile only
+  # (observability-stack spec §8.3). Built here, never pulled.
+  app:
+    # The repository root, where the Dockerfile is: see the note on paths above.
+    build: .
+    image: rust-backend:local
+    pull_policy: build
+    profiles: [observability]
+    # Listed one by one, with no env_file: the developer's .env holds localhost URLs
+    # for `cargo run` and test variables, and the container gets exactly these.
+    environment:
+      # The image's own default. JSON lines are what the collector ships.
+      RUN_ENV: production
+      # The throwaway local credentials declared in docker-compose.yml. No new secret.
+      APP__DATABASE__URL: postgres://app:app@postgres:5432/app_dev
+      APP__REDIS__URL: redis://redis:6379
+      # Passed through from the shell (or the root .env, which compose reads for
+      # interpolation). Empty when unset: the service refuses it with its own message.
+      APP__AUTH__JWT_SECRET: ${APP__AUTH__JWT_SECRET:-}
+      # /app/uploads is not writable by the image's user until the deploy-pipeline
+      # folder's Dockerfile fix; /tmp is (spec §18 #18).
+      APP__UPLOAD__DIRECTORY: /tmp/uploads
+      APP__OBSERVABILITY__OTLP_ENDPOINT: http://otel-collector:4318
+      # Production has no default for the mail host or the sender and refuses to boot
+      # without both (D103). These are the values this container inherited until then.
+      # Nothing listens for mail on the container's own localhost, so a password-reset
+      # email still fails at send, as it did before.
+      APP__SMTP__HOST: localhost
+      APP__SMTP__FROM_ADDRESS: no-reply@example.com
+    ports:
+      - "127.0.0.1:8081:8080"
+    # The logging contract any shipped service carries (spec §5): the label selects
+    # the lines, and the driver's `labels` option copies it into each line's attrs.
+    labels:
+      logs.ship: "true"
+    logging:
+      driver: json-file
+      options:
+        labels: logs.ship
+        max-size: 50m
+        max-file: "5"
+    # Export is on, so the grace must exceed the drain grace plus the flush bound,
+    # 5 s + 5 s + 7 ms (README "Shutdown"); compose's default 10 s does not.
+    stop_grace_period: 15s
+    # Not on the collector: export is degraded, never fatal.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

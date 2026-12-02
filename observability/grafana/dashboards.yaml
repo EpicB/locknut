@@ -1,0 +1,18 @@
+# Dashboard provider (observability-stack spec §7.3). allowUiUpdates: false makes
+# Grafana refuse any save over the provisioned dashboard, from the UI or the API
+# ("Cannot save provisioned dashboard"). Deleting it from the UI or the API is refused
+# for any provisioned dashboard, whatever disableDeletion says. disableDeletion only
+# decides what happens when the JSON file disappears: true keeps the dashboard in
+# Grafana's database, no longer provisioned and so editable, until the file returns;
+# false would delete it. Grafana loads only *.json from the path, so the provisioning
+# YAML beside the dashboard is ignored there.
+
+apiVersion: 1
+
+providers:
+  - name: rust-backend
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards/rust-backend

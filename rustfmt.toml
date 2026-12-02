@@ -1,0 +1,11 @@
+# Stable-only options (D13). imports_granularity, group_imports, wrap_comments and
+# comment_width are nightly-gated — they make `cargo fmt` error on a stable
+# toolchain, so the import convention lives in code-style.md §1 as a written rule.
+edition = "2024"
+max_width = 100
+newline_style = "Unix"
+reorder_imports = true
+use_field_init_shorthand = true
+use_try_shorthand = true
+merge_derives = true
+fn_params_layout = "Tall"

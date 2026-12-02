@@ -1,0 +1,6 @@
+# Pinned so CI, Docker, and every developer agree. Drift between this and the
+# builder image in the Dockerfile is a bug — change them together.
+[toolchain]
+channel = "1.95.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

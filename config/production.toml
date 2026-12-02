@@ -1,0 +1,279 @@
+# Production overrides. Selected by RUN_ENV=production.
+#
+# Only the differences from default.toml belong here.
+
+env = "production"
+
+[database]
+# No `url` key, as in default.toml: the platform injects APP__DATABASE__URL
+# (security.md §1). Pool sizing is inherited; revisit it with a measurement rather
+# than a guess.
+#
+# Statement logging off: statements carry parameter values, and the volume is real
+# (security.md §2).
+statement_logging = false
+
+[redis]
+# No `url` key, as in default.toml: the platform injects APP__REDIS__URL, which may
+# carry a password (security.md §1). The connect ceiling is inherited from default and
+# repeated here only to anchor the section; revisit it with a measurement rather than a
+# guess.
+connect_timeout_secs = 5
+
+[observability]
+log_level = "info"
+log_format = "json"
+otlp_endpoint = ""
+
+[cors]
+# Deliberately empty: the real origins are injected by the platform as
+# APP__CORS__ALLOWED_ORIGINS="https://app.example.com,https://admin.example.com".
+# A wildcard here is rejected at startup (security.md §8).
+allowed_origins = []
+
+[smtp]
+# The relay host and the sender address are both required, and both come from the
+# environment, as APP__SMTP__HOST and APP__SMTP__FROM_ADDRESS. They are blank here on
+# purpose: production has no default for either, and the process refuses to start while
+# one is blank (D103). The password is injected as APP__SMTP__PASSWORD (security.md §1) —
+# no key for it here. Submission port with STARTTLS is the usual authenticated-relay shape.
+host = ""
+from_address = ""
+port = 587
+tls = "starttls"
+
+[sms]
+# There are no real values to put here. NO PROVIDER HAS BEEN CHOSEN AND THERE IS NO
+# ACCOUNT, so this section is stated in full — rather than inherited from default.toml —
+# precisely so that a deploy meets the fact in the production file instead of inferring
+# it from an absence. Nothing in the running service calls this channel today.
+#
+# Every value below is a placeholder and every one of them is meant to be replaced by the
+# platform, as APP__SMS__BASE_URL, APP__SMS__ACCOUNT_SID and APP__SMS__FROM_NUMBER, in the
+# same deploy that first sets APP__SMS__AUTH_TOKEN. The token is the secret and has no key
+# here or in any other committed file (security.md §1); the other three are not secrets
+# and are only injected because nobody yet knows what they should say.
+#
+# Until then the endpoint is the reserved never-resolvable TLD (RFC 2606): if a send is
+# ever made from an unconfigured production instance it fails to resolve rather than
+# reaching somebody else's API with our message in it. base_url carries no trailing slash
+# — the client appends the request path.
+base_url = "https://sms-provider.invalid"
+account_sid = "placeholder-account-sid"
+# E.164, validated at boot. The fictional range, not a purchased sender.
+from_number = "+15550100"
+# Stated here rather than inherited because it is the one value in this section that is a
+# judgement rather than a placeholder: it bounds how long a detached send occupies a task
+# before it is abandoned, and it wants reviewing against the provider that is eventually
+# chosen.
+timeout_secs = 10
+
+[upload]
+# OFF. Stated in full rather than inherited. Nothing bounds what one account may store: there
+# is no quota, no delete route, and nothing reaps. So production ships with the writer off
+# until a quota exists (D104). Turning it on is APP__UPLOAD__ENABLED=true and a restart, in
+# one environment, without a rebuild.
+#
+# OFF IS A 404, NOT AN UNMOUNTED ROUTE. POST /api/uploads stays mounted behind its body limit
+# and its credential check, so a 413 and a 401 are answered as before. A signed-in caller gets
+# the NOT_FOUND envelope an unknown path gets, before the service reads any of the body.
+# Nothing in the router, in any census or in the body-limit matrix changes with this value.
+#
+# The directory below is created and verified at boot whether this is on or off.
+enabled = false
+# An absolute path in the container; a deploy mounts a writable volume here, and the
+# boot check surfaces a missing mount as a startup failure rather than a Phase 3 500.
+directory = "/app/uploads"
+# 5 MiB, stated here rather than inherited for the same reason the Argon2 costs and the
+# rate-limit thresholds are: it is a memory bound to review against the production target
+# before a deploy, not a development default to carry over silently. Peak upload memory is
+# this value times the uploads in flight — 250 MiB at 50 of them — so it wants checking
+# against the container's memory limit. See config/default.toml for the full reasoning and
+# for why it is deliberately unrelated to server.max_body_bytes.
+max_bytes = 5242880
+
+[auth]
+# No `jwt_secret` key, as in default.toml: the platform injects APP__AUTH__JWT_SECRET,
+# the HS256 signing key (security.md §1) — unique to the environment and rotatable
+# (security.md §12). Every other field is stated in full here, not inherited, because
+# the Argon2 costs and rate-limit thresholds are meant to be reviewed against the
+# production target rather than silently carried over from the development defaults
+# (D12, security.md §12).
+jwt_issuer = "rust-backend"
+jwt_audience = "rust-backend-spa"
+access_ttl_secs = 900
+refresh_ttl_secs = 2592000
+# Argon2id costs: the default starting point, to be raised once benchmarked against the
+# production CPU and memory. The PHC string stores the parameters, so a later increase
+# needs no schema change or flag day.
+argon2_memory_kib = 19456
+argon2_iterations = 2
+argon2_parallelism = 1
+# Sign-in rate-limit thresholds, read on every credential attempt today. Provisional.
+rate_per_account_max_attempts = 5
+rate_per_account_window_secs = 900
+rate_per_source_max_attempts = 20
+rate_per_source_window_secs = 900
+# Password reset by emailed one-time code, stated in full for the same reason as the
+# thresholds above. None is a secret. The per-recipient limit is the one to review before
+# a deploy: it is what bounds how fast a six-digit code can be guessed at, and relaxing it
+# weakens that bound directly. The code's length and alphabet are deliberately not
+# settings and must not be added here — see config/default.toml for why.
+otp_ttl_secs = 900
+otp_max_attempts = 5
+rate_per_recipient_max_attempts = 3
+rate_per_recipient_window_secs = 3600
+# Provisional, and the one value here most likely to want changing: measure it against
+# the production target under load before the first deploy, since every reset request
+# holds a connection for at least this long.
+password_reset_min_duration_ms = 250
+# Escalating backoff on repeated failures, stated in full for the same reason as the
+# thresholds above (escalating-auth-backoff technical-spec §8). None is a secret. The
+# ceiling is the one to review before a deploy: it is both what an attacker's sustained
+# guessing rate falls to and the worst case for somebody being targeted from a known
+# address, and it is bounded by itself — nothing here needs an operator to unlock it.
+#
+# There is deliberately NO enable/disable flag, and one must not be added here (§15
+# decision 14) — see config/default.toml for why. Neutralising the mechanism means raising
+# these thresholds, which a configuration review can see.
+#
+# Every value is unmeasured: they come from technical-spec §13's arithmetic and from the
+# thresholds already committed above, not from traffic. They live here rather than in the
+# code so that correcting them after the first real deployment is not a release.
+backoff_source_failure_threshold = 10
+backoff_source_failure_window_secs = 900
+# The account dimension. Lower than the source threshold because the subject is one person's
+# credential rather than a shared address, and it is the dimension that closes the
+# distributed pacer a source limit cannot see. It is also the one setting here that costs an
+# innocent person something — see config/default.toml for the trade, which was taken with its
+# cost named (technical-spec §19).
+backoff_account_failure_threshold = 5
+backoff_account_failure_window_secs = 900
+# Base and ceiling are shared by the source and account dimensions: the account dimension
+# escalates on this same curve with this same ceiling, which is what the open question on
+# this slice resolved (technical-spec §19). There is deliberately no backoff_account_base_secs
+# and no backoff_account_max_secs, and splitting the curve four ways is a change to buy
+# deliberately rather than to add here speculatively.
+backoff_base_secs = 300
+backoff_max_secs = 3600
+backoff_generation_ttl_secs = 86400
+
+[realtime]
+# WebSocket push, stated in full rather than inherited for the same reason the Argon2 costs
+# and the upload cap are: every value here wants reviewing against the production
+# deployment, and two of the three are judgements about infrastructure that does not exist
+# on a developer's machine at all. None is a secret, so all three are committed rather than
+# injected. See config/default.toml for the full reasoning behind each number.
+#
+# The heartbeat has to stay below the idle timeout of whatever sits in front of this
+# process — ingress, load balancer, CDN — or that intermediary, rather than this service,
+# decides when a connection ends. Thirty seconds clears the 60 that nginx and most load
+# balancers default to; if the one in this deployment is shorter, this is the number that
+# moves.
+heartbeat_interval_secs = 30
+# The per-account cap. It interacts with the interval above, and the interaction fails
+# silently rather than loudly — dead entries from a client on a bad network hold cap slots
+# until the reaper takes them, roughly 90 seconds after the fact. Eight against that window
+# is deliberate headroom. Redo the arithmetic in config/default.toml before changing either
+# number.
+max_connections_per_user = 8
+# Must stay below the orchestrator's termination grace, or the kill rather than the drain
+# is what ends the process and the close frames are never written. Kubernetes allows 30
+# seconds by default; five leaves ample room. Review it against the platform this deploys
+# to.
+shutdown_grace_secs = 5
+
+[worker]
+# The background worker, stated in full rather than inherited for the same reason the Argon2
+# costs and the realtime numbers are: every value here wants reviewing against the production
+# deployment before the first deploy, and three of them are judgements about infrastructure a
+# developer's machine does not have — the relay in front of the mail path, the orchestrator's
+# termination grace, and whatever the clocks on several instances disagree by. None is a
+# secret, so all ten are committed rather than injected. See config/default.toml for the full
+# reasoning behind each number.
+#
+# DEPLOY ORDER: the outbox table's migration is applied before this binary serves. Against a
+# database without it, every successful password reset fails and the worker logs a warning per
+# poll. `migrate up`, then start.
+poll_interval_secs = 5
+# The pair. The lease must stay strictly greater than the send timeout or startup refuses the
+# configuration — and "greater" is the floor, not the advice. The committed lease is four times
+# the timeout, and the margin covers the recipient read, the settle, and clock disagreement
+# between instances, because the lease is judged on the application's clock. A relay known to
+# be slower moves the timeout first and the lease after it; redo the arithmetic in
+# config/default.toml before changing either.
+send_timeout_secs = 30
+lease_secs = 120
+# The budget of pick-ups: how many times a notice may be taken for delivery, which is not how
+# many times it reaches the relay — a pass that dies before its send spends one too. It spans a
+# little over 24 hours from the first pick-up to the last, which is the longest relay outage
+# this service rides out without a human. Review it against whether this deployment has
+# weekend on-call, and against whether a notice a day late is still worth sending. Exhaustion
+# buries and never deletes, so the cost of a wrong number here is an operator's re-queue
+# statement and not somebody's missing notice.
+max_attempts = 31
+retry_base_secs = 30
+retry_max_secs = 3600
+# The sweep deletes settled rows on this schedule. Set sweep_enabled = false for a legal hold
+# or a forensic freeze: it stops the deletions and nothing else, and undeliverable messages are
+# still counted and logged on every tick. Delivery has no switch at all, here or anywhere.
+sweep_enabled = true
+sweep_interval_secs = 3600
+# Thirty days for all three settled record types. This is the value most likely to be replaced
+# by a policy — the owner's or a regulator's — and a policy naming different windows per kind
+# of record is what turns this one setting into three.
+retention_days = 30
+# Must stay below the orchestrator's termination grace, as realtime.shutdown_grace_secs must —
+# the two drains are awaited concurrently, so it is the longer of the pair that has to fit, not
+# their sum. Kubernetes allows 30 seconds by default. A send abandoned at this deadline is not
+# lost: its lease expires and a later pass sends it again, which is one duplicate at worst.
+shutdown_grace_secs = 5
+
+[rate_limit]
+# Non-credential limits — today the three public catalogue reads — stated in full rather
+# than inherited for the same reason the Argon2 costs and the sign-in thresholds in [auth]
+# are: numbers to review against the production target before a deploy, not development
+# defaults to carry over silently (D12). Neither is a secret. See config/default.toml for
+# the full arithmetic behind each.
+#
+# The thing to weigh before a deploy is this deployment's NAT shape: the key is the client
+# address — the peer, or what a proxy listed in server.trusted_proxies forwards for it, and
+# for IPv6 its /64 — so one office is one address is one bucket, and everybody behind a
+# shared address spends this budget together. Six reads per SPA cold load against a hundred
+# cold loads a minute is where 600 comes from; a site putting more people than that behind
+# one address wants a larger budget — not a longer window.
+public_read_max_requests = 600
+# The window is the whole penalty, because this counter is flat and never escalates: it is
+# how long a shared address that spent its budget sees a login screen with no strings on it.
+# A minute is deliberately short, against the quarter of an hour the credential limiter
+# takes, because this refusal is a cost rather than a defence.
+#
+# The limiter fails open — an unreachable counter store serves the reads rather than
+# refusing them — and there is deliberately no enable/disable flag, here or anywhere. See
+# config/default.toml for why on both counts.
+public_read_window_secs = 60
+
+[docs]
+# OFF. Stated in full rather than inherited, for the same reason the Argon2 costs, the
+# realtime numbers and the [rate_limit] budget are (D12): a value this file does not state
+# is a development default carried over silently, and this one decides whether the shape
+# of every route, request body and error code this service has is readable by anybody who
+# can reach it.
+#
+# It is off because the document is public or nothing — a browser navigation carries no
+# Authorization header, and the only browser-native credential is the cookie D23 forbids —
+# so in production the choice is "everyone" or "no one", and no one is the default. What
+# it costs: a client developer against production reads the document from a non-production
+# environment, or an operator turns this on deliberately for a window.
+#
+# Turning it on is APP__DOCS__ENABLED=true and a restart, in one environment, without a
+# rebuild — that is the whole reason this is a setting and not a rule about env or a cargo
+# feature. Turning it on in production means the API's full shape is public; that is a
+# decision to take on purpose, not a default to drift into.
+#
+# OFF IS A 404, NOT AN UNMOUNTED ROUTE. GET /openapi.json and GET /docs both stay
+# mounted and answer the same NOT_FOUND envelope an unknown path gets, after
+# the public-read limiter has charged the request a unit of budget. Nothing in the router,
+# in any census or in the body-limit matrix changes with this value. See
+# config/default.toml for the full reasoning.
+enabled = false

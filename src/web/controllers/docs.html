@@ -1,0 +1,39 @@
+<!doctype html>
+<!--
+  The one HTML page this service serves. It is read into the binary at compile time and
+  answered by a single handler, which sets the content security policy that governs it.
+
+  Everything the page needs at view time is one script, pinned to a version, checked against
+  a hash, and fetched anonymously from one content delivery network. The description it
+  renders is fetched from this same origin by the relative path below, so the page works
+  against the origin it was served from and no other.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>API reference</title>
+  </head>
+  <body>
+    <noscript>
+      This page renders the API description in the browser, which needs JavaScript. The
+      description itself is JSON and is served at <a href="/openapi.json">/openapi.json</a>.
+    </noscript>
+
+    <!--
+      A reading view, deliberately: this renderer has no console that sends requests, so
+      there is no field to type a token into, nothing is kept between loads, and no
+      credential can be rendered back into a sample request.
+
+      search is off because its implementation builds a worker from a blob URL, which the
+      policy on this response does not admit.
+    -->
+    <redoc spec-url="/openapi.json" disable-search="true"></redoc>
+
+    <script
+      src="https://cdn.jsdelivr.net/npm/redoc@2.5.4/bundles/redoc.standalone.js"
+      integrity="sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5"
+      crossorigin="anonymous"
+    ></script>
+  </body>
+</html>

@@ -1,0 +1,44 @@
+# Build output
+/target/
+
+# The upload root. config/default.toml sets upload.directory = "./uploads" and the boot
+# check creates it, so every `cargo run` from the repo root leaves real uploaded files
+# here — somebody's document, under a server-generated name, with no record of it outside
+# the database. Anchored, so only the one the dev server makes is ignored. Production
+# points APP__UPLOAD__DIRECTORY at a path outside the checkout; the integration suite
+# writes under the system temp directory and never here.
+/uploads/
+
+# Secrets. .env.example is the only one that ships — names, never values.
+.env
+.env.*
+!.env.example
+
+# Local-only working material: kept on disk, never published.
+/HappyCompany/
+/.agent-os/
+/.claude/
+/.cargo/
+/.github/
+/CLAUDE.md
+
+# Local docker compose overrides. docker-compose.yml publishes 5432 and 6379; a
+# developer who already has something on those ports remaps them here rather than
+# editing the committed file, which everyone else's setup depends on.
+docker-compose.override.yml
+docker-compose.override.yaml
+
+# insta's per-run bookkeeping. Written on every `cargo test` that touches a
+# snapshot, rewritten on the next one, and never reviewed — accepted snapshots
+# live inline in the test file or in a committed .snap. Debris, not history.
+*.pending-snap
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db

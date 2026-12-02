@@ -1,0 +1,2 @@
+# Clippy must not suggest anything the pinned toolchain cannot compile.
+msrv = "1.95.0"

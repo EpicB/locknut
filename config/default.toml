@@ -1,0 +1,505 @@
+# Base configuration. Every setting the process needs has a value here, so a
+# missing per-environment file is not a boot failure.
+#
+# Resolution order: this file → config/{RUN_ENV}.toml → APP__* environment
+# variables. Later wins. Secrets belong in the last layer only — never here.
+
+env = "development"
+
+[server]
+host = "0.0.0.0"
+port = 8080
+# Seconds before an in-flight request is abandoned.
+request_timeout_secs = 30
+# 1 MiB, and it stays there. The per-endpoint raise this comment used to anticipate has
+# happened: it is upload.max_bytes below, carried by the upload route's own body limit
+# rather than by a larger global one, so every JSON endpoint — including the
+# unauthenticated auth endpoints — keeps this 1 MiB and only uploads get more. The two
+# settings are independent by design and no startup check relates them.
+max_body_bytes = 1048576
+# The reverse proxies this process trusts to name the client (D101): exact addresses, IPv4
+# or IPv6 — not subnets, not hostnames. Empty trusts nobody, and empty is what every
+# committed layer leaves it at: the client address is then the peer address, and
+# X-Forwarded-For is never read.
+#
+# When the peer is on this list, the client address is the last value of the last
+# X-Forwarded-For line — the one the proxy itself wrote; anything to its left is whatever the
+# client sent. A listed proxy that sends no usable value is itself the client address, and
+# one warn line per request says so. From any other peer the header is ignored, so a forged
+# one buys nothing. Either way an IPv6 client address is counted as its /64, and the client
+# address is what every rate limit below that counts by source address is keyed on.
+#
+# A deployment behind a proxy sets it in the environment, comma-separated with no spaces:
+#   APP__SERVER__TRUSTED_PROXIES=192.0.2.10,192.0.2.11
+# Startup refuses anything that is not an address — a hostname, a subnet, a space after the
+# comma, a variable left blank — and the message names server.trusted_proxies[n], not the
+# variable.
+trusted_proxies = []
+
+[database]
+# There is deliberately no `url` key, here or in any other committed file. It
+# carries a password, and a "development-only" default is the shape of thing that
+# gets copied into a staging deployment (security.md §1). It arrives as
+# APP__DATABASE__URL — see .env.example. Without it the process refuses to start.
+#
+# Ten connections is a starting point, not a measurement: Postgres 18 allows 100 in
+# total, so ten leaves room for several instances plus operator sessions.
+max_connections = 10
+min_connections = 1
+connect_timeout_secs = 5
+# Must stay below server.request_timeout_secs, or a caller waits for a connection
+# past the point its client was abandoned. Startup checks this.
+acquire_timeout_secs = 5
+# How long Postgres lets one statement run on the server's pool before cancelling it (D106).
+# Time spent waiting on a lock counts. A cancelled statement is a 500 "database error", and
+# its connection goes back to the pool. At least 1 and below server.request_timeout_secs, so
+# that a stuck statement is answered as the fault it is and not as the client's timeout.
+# Startup checks both. `migrate` and `grant-admin` connect without it.
+statement_timeout_secs = 10
+idle_timeout_secs = 300
+max_lifetime_secs = 1800
+# This file is the development base (env = "development"), where seeing the SQL is
+# worth the noise. Production turns it off.
+statement_logging = true
+
+[redis]
+# There is deliberately no `url` key, here or in any other committed file. It may
+# carry a password (`redis://:pw@host`), and a "development-only" default is the shape
+# of thing that gets copied into a staging deployment (security.md §1). It arrives as
+# APP__REDIS__URL — see .env.example. Without it the process refuses to start.
+#
+# Ceiling on the initial connection attempt at boot. The cache is non-fatal at boot,
+# so this bounds one attempt, not startup.
+connect_timeout_secs = 5
+
+[observability]
+# RUST_LOG overrides this when set.
+log_level = "info,rust_backend=debug"
+log_format = "pretty"
+# The OTLP collector's base address, like http://otel-collector:4318. Empty is off.
+otlp_endpoint = ""
+
+[cors]
+# The SPA deploys separately (D10), so this is a real allowlist rather than a
+# formality. Development default is the usual Angular dev-server origin.
+allowed_origins = ["http://localhost:4200"]
+
+[smtp]
+# Development points at a local catch-all relay (MailHog and the like on 1025). The
+# transport constructs at boot but does not connect; an unreachable relay is discovered
+# by the first send, which logs a warning and does not fail the request. There is
+# deliberately no `password` key, here or in any other committed file — it is a secret
+# and arrives as APP__SMTP__PASSWORD (security.md §1).
+host = "localhost"
+port = 1025
+username = ""
+from_address = "no-reply@example.com"
+from_name = "rust-backend"
+# none | starttls | tls. Plaintext is fine against a local dev relay.
+tls = "none"
+
+[sms]
+# NO SMS PROVIDER HAS BEEN CHOSEN AND THERE IS NO ACCOUNT. Every value in this section
+# is a placeholder, and nothing in the running service sends an SMS today: the client
+# is constructed at boot and held, and no code path calls it. The request it would send
+# is one provider's shape because a client has to send some shape — swapping providers
+# means a different module behind the same trait (D15), not a different value here.
+#
+# There is deliberately no `auth_token` key, here or in any other committed file — it is
+# a secret and arrives as APP__SMS__AUTH_TOKEN (security.md §1). An empty token is
+# accepted at boot on purpose, so that `cargo run` works without a provider account.
+#
+# base_url is a setting rather than a constant for exactly one reason: a test points it
+# at a local mock server. `.invalid` is the reserved never-resolvable TLD (RFC 2606), so
+# a send made before somebody configures a real endpoint fails to resolve instead of
+# reaching a stranger's API. The client appends the request path, so no trailing slash.
+base_url = "https://sms-provider.invalid"
+# The provider's account identifier, not a credential. A placeholder until there is an
+# account to identify.
+account_sid = "placeholder-account-sid"
+# The sender number, in E.164 form: a leading +, then 1-15 digits, the first non-zero.
+# Startup rejects anything else. This one is in the range reserved for fiction and is
+# not a number anybody can be reached on — replace it when a real sender is purchased.
+from_number = "+15550100"
+# Total deadline on one outbound request, in seconds. Startup rejects zero.
+timeout_secs = 10
+
+[upload]
+# Whether POST /api/uploads accepts files. On here and in staging; production states it off
+# (D104). Off is a 404 for a signed-in caller on a route that stays mounted: production.toml
+# says what that does and does not change.
+enabled = true
+# Uploaded files are written under this directory, created and verified writable at
+# boot (storage.rs). Relative to the working directory in development.
+directory = "./uploads"
+# 5 MiB — the largest single upload accepted. Not a secret, and provisional: the product
+# domain is unnamed (D8), so nobody can yet say whether this API takes photographs,
+# documents, or spreadsheets, and this number is a placeholder chosen to be revisited
+# rather than a measurement.
+#
+# It is the request-body limit the upload route is mounted with, so an oversized body is
+# refused as it streams rather than after it has been read. Deliberately NOT related to
+# server.max_body_bytes above: each routing surface carries exactly one limit at its own
+# mounting, so neither is a ceiling on the other, and startup checks no relationship
+# between them.
+#
+# Raising it is a memory decision, not a convenience one: an accepted upload is held in
+# memory in full while it is sniffed and written, so peak upload memory is this value
+# times the uploads in flight — 250 MiB at 50 concurrent uploads of this size. Startup
+# refuses 0, and refuses anything above a 64 MiB sanity ceiling (a constant in
+# src/core/settings/config.rs), so a value out by an order of magnitude is a boot failure rather than an
+# out-of-memory under load. That ceiling is a coarse net against a typo and not a security
+# control: raising it is an edit to the constant, in a commit that redoes the arithmetic.
+max_bytes = 5242880
+
+[auth]
+# There is deliberately no `jwt_secret` key, here or in any other committed file. It
+# is the HS256 signing key — a secret — and a "development-only" default is the shape
+# of thing that gets copied into a staging deployment (security.md §1). It arrives as
+# APP__AUTH__JWT_SECRET — see .env.example. Without it the process refuses to start.
+#
+# The `iss` and `aud` claims, set on every token and verified on the way back in.
+jwt_issuer = "rust-backend"
+jwt_audience = "rust-backend-spa"
+# Access token lifetime — short, so a leaked access token expires soon (security.md
+# §4). 15 minutes. Must stay below refresh_ttl_secs; startup checks this.
+access_ttl_secs = 900
+# Refresh token lifetime — long, but revocable because the token is stored hashed. 30
+# days.
+refresh_ttl_secs = 2592000
+# Argon2id cost parameters. Not secret, but a starting point rather than a target:
+# benchmark them against the deploy target's CPU and memory (D12, security.md §12). The
+# defaults follow OWASP's Argon2id guidance (19 MiB, 2 passes, 1 lane).
+argon2_memory_kib = 19456
+argon2_iterations = 2
+argon2_parallelism = 1
+# Rate-limit thresholds (technical-spec §13). Not secret, provisional. Sign-in is
+# limited per account and per source, each dimension with a max attempt count and a
+# window in seconds; the mechanism that reads these lands with the rate-limit box.
+rate_per_account_max_attempts = 5
+rate_per_account_window_secs = 900
+rate_per_source_max_attempts = 20
+rate_per_source_window_secs = 900
+# Password reset by emailed one-time code. None of the five below is a secret, which is
+# why they live here rather than in the environment; each is rejected at zero at startup.
+#
+# Code lifetime — 15 minutes. Long enough to fetch a mail, short enough that a code read
+# over a shoulder is not a standing credential.
+otp_ttl_secs = 900
+# Failed presentations one code tolerates before it is consumed outright. Charged across
+# every live code for the account, so holding several does not multiply the budget.
+otp_max_attempts = 5
+#
+# The code's length and alphabet are deliberately NOT settings and must not be added
+# here. Six digits is a constant in the generator; a toml that could shorten it, or swap
+# its alphabet, would silently break the arithmetic these thresholds rest on — 10^6 codes
+# against 5 attempts per code and 3 codes per recipient per hour. Change the constant, in
+# a commit that redoes that arithmetic.
+#
+# Reset emails one recipient may be sent per window: three an hour. Separate from the
+# per-account sign-in limit above on purpose — that one keeps an account from being
+# guessed at, this one keeps a person's inbox and our sending reputation from being used
+# as a weapon, and sharing a bucket would either permit mailbombing or throttle sign-in
+# to three attempts an hour.
+rate_per_recipient_max_attempts = 3
+rate_per_recipient_window_secs = 3600
+# Floor, in milliseconds, on how long a reset request or a reset attempt takes to answer,
+# applied after the rate-limit checks whatever the outcome, so a registered and an
+# unregistered address are indistinguishable in time as well as in body. Provisional: it
+# clears two local database round trips and sits well under request_timeout_secs, but it
+# has not been measured against a deploy target under load.
+password_reset_min_duration_ms = 250
+#
+# Escalating backoff on repeated failures (escalating-auth-backoff technical-spec §8). This
+# is what meets security.md §9's third bullet — repeated failures back off with increasing
+# delay — which the flat windows above do not meet on their own: an attacker pacing just
+# under a flat threshold finds their tenth hour exactly as easy as their first. None of
+# these is a secret. Each is rejected at zero at startup, and the ceiling is rejected below
+# the base.
+#
+# There is deliberately NO enable/disable flag here, and one must not be added (§15
+# decision 14). A boolean that switches off a control security.md §9 marks [HARD] is
+# invisible in configuration review in a way that a raised threshold is not. An operator
+# who genuinely has to neutralise the mechanism raises the thresholds below, and that
+# change is legible to whoever reviews the diff.
+#
+# Failures — not attempts — one source (IP) may produce inside its failure window before it
+# earns a delay. Deliberately a second tally rather than a smaller value for
+# rate_per_source_max_attempts above: that one counts requests, because that is all that is
+# known before an attempt is decided, and this one counts wrong answers, which is what tells
+# an attacker apart from somebody who mistyped. Ten in a quarter-hour is above what a shared
+# office address produces from ordinary typos and below what a pacer needs.
+backoff_source_failure_threshold = 10
+# The source failure window, in seconds. Its own setting rather than a reuse of
+# rate_per_source_window_secs, which it happens to equal today: coupling them silently would
+# break the first time somebody tuned one of them.
+backoff_source_failure_window_secs = 900
+# Failed sign-ins one account may collect inside its failure window before that account
+# earns a delay. Lower than the source threshold above because the subject is one person's
+# credential rather than a whole shared address — and because this is the dimension that
+# closes the distributed pacer: an attacker spread across a botnet is untouched by any
+# amount of source escalation and fills this tally exactly as fast as a single-homed one.
+#
+# This is the one setting here that costs an innocent person something, and it was chosen
+# with that named rather than discovered (technical-spec §19). At these numbers, sustained
+# guessing against one account falls from twenty an hour to five; in exchange, somebody
+# targeted from an address a stranger knows can be kept out for up to backoff_max_secs at a
+# time instead of up to a flat window. Nothing stays locked and nothing needs an operator: a
+# successful sign-in clears the account's escalation outright.
+backoff_account_failure_threshold = 5
+# The account failure window, in seconds. Its own setting rather than a reuse of
+# rate_per_account_window_secs, on the same argument as the source window above.
+backoff_account_failure_window_secs = 900
+# The first delay, and the base of the doubling that follows: step n is refused for
+# min(backoff_base_secs * 2^(n-1), backoff_max_secs). Shared by the source and account
+# dimensions rather than split per dimension: the account dimension escalates on this same
+# curve, with this same ceiling, which is what the open question on this slice resolved
+# (technical-spec §19). There is deliberately no backoff_account_base_secs and no
+# backoff_account_max_secs, and splitting the curve four ways is a change to buy
+# deliberately rather than to add here speculatively.
+backoff_base_secs = 300
+# The ceiling. It is the one number here that is a trade rather than a threshold: it is what
+# an attacker's sustained guessing rate falls to, and equally the worst case for somebody
+# being targeted from an address a stranger knows. An hour, not a lock — nothing here is
+# ever cleared by an operator, because nothing here stays.
+backoff_max_secs = 3600
+# Seconds of quiet after which the escalation step is forgotten wholesale, so the next delay
+# earned is the first, shortest one again rather than the next one up. One day. The step is
+# never decremented; it expires.
+backoff_generation_ttl_secs = 86400
+
+[realtime]
+# WebSocket push (realtime-websocket-push technical-spec §15). Three settings, and
+# deliberately only three: the number of missed beats before a connection is reaped, the
+# depth of a connection's outbound queue, and the largest inbound frame are constants in
+# src/utilities/realtime/ rather than keys here, because nothing about a deployment changes the right
+# answer for them and a key nobody tunes is a key somebody eventually sets wrong. None of
+# the three below is a secret, and each is rejected at zero at startup.
+#
+# Seconds between server-sent liveness probes on an open connection. This probe is the only
+# thing that finds a half-open socket: a peer that vanished without sending a close frame
+# looks exactly like an idle one from this side, and its entry keeps holding a slot against
+# the cap below until something notices. Thirty seconds is chosen to sit below the
+# 60-second idle timeout nginx and most load balancers default to, so the probe doubles as
+# the keepalive that stops an intermediary cutting a quiet connection — that is the reason
+# for the number, not that it is round. If the proxy, ingress or CDN in front of this
+# service uses a shorter idle timeout, this is the number that has to move.
+#
+# Deliberately NOT related to server.request_timeout_secs above, and startup checks no
+# relationship between them: that timeout bounds an HTTP request, and an upgraded socket is
+# not one. The relationship that does matter is the one with the intermediary idle timeout
+# just described, and no check here can see it — it is yours to keep.
+heartbeat_interval_secs = 30
+# Live connections one account may hold at once, across every tab and every device. Eight
+# is comfortably above the tabs-plus-phone case; the connection over the cap is refused
+# rather than an older one being closed.
+#
+# READ THIS BEFORE CHANGING EITHER OF THESE TWO NUMBERS. They interact, and getting the
+# interaction wrong is a support ticket rather than a crash. A client on a bad network
+# drops without a close frame and reconnects, and every dead entry it leaves behind keeps
+# its cap slot until the heartbeat reaps it — roughly 90 seconds at the interval above.
+# Eight slots against a 90-second reap is headroom for exactly that. Lowering this cap, or
+# raising that interval, erodes the headroom silently: nothing fails, nothing logs an
+# error, and the symptom is people on flaky connections who cannot reconnect until the
+# reaper catches up. Change one and redo the arithmetic on the other.
+max_connections_per_user = 8
+# Seconds a graceful shutdown gives open sockets to be told they are closing, before the
+# drain stops waiting for them. Long enough to write a close frame to every one — a client
+# that gets one reconnects deliberately, a client that is cut reconnects as though the
+# server had crashed — and short enough that the orchestrator's kill timeout is not what
+# ends the process. Check it against yours: Kubernetes allows 30 seconds by default.
+shutdown_grace_secs = 5
+
+[worker]
+# The background worker (background-task-runner technical-spec §12): one loop that delivers
+# queued notices, and one interval beside it that deletes settled rows. Ten settings, none of
+# them a secret, so all ten are committed rather than injected. Nine are rejected at zero — or
+# at a nonsense comparison — at startup; `sweep_enabled` is the one that means both of its
+# values.
+#
+# There is deliberately NO switch for delivery, and one must not be added here. A flag that can
+# silently swallow every message is the thing tests/common/mod.rs already records this codebase
+# as refusing. If background work ever has to run somewhere other than the API instances, the
+# answer is a `worker` subcommand — a process, not a flag.
+#
+# Seconds between passes over the queue. This is the healthy-path delay between a password
+# reset committing and its notice being handed to the relay, which is what keeps "within
+# seconds" true for the person who asked for it. Lowering it costs one indexed read per
+# interval per instance against a partial index that is normally empty; raising it is felt by
+# people waiting on a notice.
+poll_interval_secs = 5
+# Total deadline on one handoff to the relay. The [smtp] section has no timeout of its own, so
+# this is the only thing bounding a send: without it a relay that accepts a connection and then
+# says nothing parks the worker indefinitely.
+send_timeout_secs = 30
+# How long a claim holds a message before the message becomes deliverable again by itself.
+#
+# READ THIS BEFORE CHANGING EITHER OF THESE TWO NUMBERS. They interact, and getting the
+# interaction wrong sends somebody the same notice twice rather than crashing. Claiming a
+# message marks it taken by pushing its next attempt to now + this lease and in no other way:
+# there is no claimed_by, no heartbeat and no reaper, because crash recovery here is the
+# absence of a write. So a lease that a legal send can outlive is not a tight lease — it is a
+# scheduled duplicate, sent by whoever claims the row next while the first send is still in
+# flight. Startup refuses a lease that is not strictly greater than the send timeout above,
+# which is the floor and not the advice.
+#
+# The advice is the committed number: four times the send timeout, not barely over it. The
+# margin covers the account read that resolves the recipient, the settle that records the
+# outcome, and whatever the instances' clocks disagree by — the lease is judged on the
+# application's clock, not the database's. Change the send timeout and redo this arithmetic.
+lease_secs = 120
+# Times one message may be picked up for delivery before it is buried as undeliverable — a
+# ceiling on sends, not a count of them. Attempts are counted at the claim, in the database,
+# before any send is tried, so a message that kills the process it was claimed by spends budget
+# each time it does — that is what stops a poisoned row from crash-looping forever, and it is
+# why a buried row's attempts is a pick-up count: it reached the relay that many times or fewer.
+#
+# With the three numbers below, the delays run 30, 60, 120, 240, 480, 960 and 1920 seconds and
+# then an hour twenty-three times: a little over 24 hours between the first attempt and the
+# last. That is the longest relay outage this service rides out with nobody woken — a night and
+# most of the day after. The rule of thumb: eight attempts cover the first hour, and each
+# attempt after that buys one more hour.
+#
+# Exhausting the budget buries the message and never deletes it, so a number set too low costs
+# an operator a re-queue statement rather than an account holder a notice. Startup refuses 0.
+max_attempts = 31
+# The first delay after a failed send, and the base of the doubling that follows: attempt n
+# waits min(retry_base_secs * 2^(n-1), retry_max_secs). No jitter — messages that fail together
+# retry together, and at this volume that herd is a handful of rows; a jitter term is one line
+# when a relay operator complains. Startup refuses 0, which would make every delay zero.
+retry_base_secs = 30
+# The ceiling on that delay. Startup refuses a ceiling below the base: it would clamp the first
+# delay rather than the later ones, so a setting that reads like a cap would really be a
+# shorter base, and what it shortened would be the outage the budget above exists to ride out.
+retry_max_secs = 3600
+# Whether the scheduled sweep DELETES. It governs deletion and nothing else: the count of
+# undeliverable messages is logged every sweep tick either way, so false makes this service
+# forget nothing and hide nothing. That is what it is for — a legal hold or a forensic freeze,
+# where the irreversible half is the half that has to stop. The delivery loop keeps running.
+sweep_enabled = true
+# Seconds between sweep passes. An hour, against a poll interval of seconds, because the two
+# loops answer different questions: one is a latency somebody feels, the other is a table that
+# must not grow forever. Startup refuses 0 — it is a timer period, as the poll interval is.
+sweep_interval_secs = 3600
+# Days a SETTLED row is kept before the sweep deletes it: a delivered notice, an expired
+# refresh token, an expired reset code. One number for all three; a retention policy naming
+# different windows per kind of record is what turns it into three settings. Startup refuses 0,
+# which would make a row eligible the instant it was written.
+#
+# Never deleted at any age, whatever this says: a message still waiting to be sent, and a
+# message that was never delivered. The second is the only record that a security notice failed
+# to reach somebody. To stop deletion entirely, set sweep_enabled = false above — this setting
+# is how long, not whether.
+retention_days = 30
+# Seconds a graceful shutdown gives the worker to finish the pass it is in, before the process
+# stops waiting for it. Deliberately separate from realtime.shutdown_grace_secs, and startup
+# relates no two of them: the socket drain and the worker are awaited concurrently, so shutdown
+# takes the longer of the two rather than their sum. What each has to stay under is the
+# orchestrator's termination grace — Kubernetes allows 30 seconds by default.
+#
+# A message abandoned at this deadline is not lost: nothing was written, so its lease expires
+# and a later pass sends it again. Startup refuses 0.
+shutdown_grace_secs = 5
+
+[rate_limit]
+# Limits on traffic that is NOT a credential attempt (public-read-rate-limiting
+# technical-spec §6): today, the three public catalogue reads an SPA fetches before anybody
+# has signed in — GET /api/languages, GET /api/resources/{lang}, GET /api/lookups/{type}.
+# The sign-in thresholds stay in [auth] above and keep the names they have, because an
+# operator reading APP__AUTH__… reads "credentials" and this is not one. Neither setting
+# here is a secret, and each is rejected at zero at startup.
+#
+# A new section at the end of the file rather than one wedged beside [auth], as [worker] and
+# [realtime] were before it.
+#
+# This limiter FAILS OPEN: if the counter store is unreachable the read is served rather
+# than refused. It bounds load on an unauthenticated path, it does not guard a secret, and
+# the credential limiter in [auth] keeps failing closed — the two postures sit side by side
+# on purpose.
+#
+# There is deliberately NO enable/disable flag here, and one must not be added, for the same
+# reason the escalating backoff in [auth] gives: a boolean is the thing that gets switched
+# off in staging and copied into production, and it is invisible in a configuration review
+# in a way that a raised threshold is not. The budget below is the knob.
+#
+# Requests one source address may make across all three reads inside the window below. One
+# flat counter for the three of them, not one each: the asset behind them is the same one —
+# database time spent on an unauthenticated request — and a caller who can spend 600 on one
+# route can spend 600 on each, so per-route buckets would triple the settings for no
+# protection.
+#
+# The arithmetic: an SPA cold load is one languages, one resources/{lang} and one
+# lookups/{type} per dropdown on the first screen — three to six reads; a language switch is
+# one more and the registration form two to four more. Six reads per cold load against a
+# hundred cold loads a minute is 600, so an office behind one NAT address can all open the
+# application inside one minute and nobody sees a 429. In exchange, one address can force at
+# most 600 cache misses a minute — ten indexed queries a second — where today it can force
+# as many as it can send.
+#
+# The key is the client address: the peer, or what a proxy listed in server.trusted_proxies
+# forwards for it, and for IPv6 the /64 it is in. So one office is one address is one bucket:
+# everybody behind a shared address spends this budget together. That NAT blast radius is
+# stated rather than solved, and it is what both numbers are sized for.
+public_read_max_requests = 600
+# Seconds that budget is counted over, and so the longest a source that spent it waits.
+#
+# Short on purpose. This counter is flat — no escalation, no penalty key — so its window is
+# its whole penalty. At 900 seconds, the sign-in window in [auth], a tripped shared address
+# would show a login screen with no words on it to everybody behind it for a quarter of an
+# hour; at 60 it is at most a minute. That window is long because a long window is the
+# brute-force margin; this one is short because its refusal is a cost, not a defence.
+#
+# Startup refuses 0: a zero-second window is a counter key that expires as it is created, so
+# the budget never accrues, nothing is ever over it, and the limit is silently off while
+# this file says it is on.
+public_read_window_secs = 60
+
+[docs]
+# Whether this process serves the description of its own API (openapi-document
+# technical-spec §6). Two routes read it: GET /openapi.json, the document generated from
+# the handlers and the DTOs, and — only if a human narrows D10 to admit one self-contained
+# page — GET /docs, which IS NOT BUILT. Not a secret; nothing here is injected.
+#
+# true here, in the development base, and stated as false in config/production.toml rather
+# than inherited (D12) — a deploy should meet the value in the file it reads instead of
+# inferring it from an absence. A staging deployment inherits this true on purpose; an
+# operator who wants it hidden there sets APP__DOCS__ENABLED=false or adds a staging layer.
+# Either way, changing it is a restart and never a rebuild.
+#
+# OFF IS A 404 FROM A ROUTE THAT IS STILL MOUNTED. Both routes are mounted whatever this
+# says; false makes each handler answer the same NOT_FOUND envelope an unknown path gets,
+# produced by the fallback's own error rather than imitated. The request is charged a unit
+# of the [rate_limit] public-read budget first, because that limiter is a route_layer and
+# runs before the handler — D72's behaviour for every public read, not a new one. So an
+# operator who expected false to remove the path finds it in every route census, answering
+# 404, having spent budget. Mounting the routes only when enabled was rejected: the
+# router's shape would then depend on configuration, and the body-limit matrix expects a
+# 413 from every route literal in src/web/startup.rs whatever the configuration says.
+#
+# PUBLIC OR OFF, NEVER BY ROLE. A browser navigation carries no Authorization header and
+# there is no mechanism for it to, and the only browser-native credential is the cookie
+# D23 forbids with its reason — so a role gate would gate the JSON for tools and leave a
+# page broken, or gate nothing.
+#
+# A block of its own rather than a key on [server], which holds the listener — host, port,
+# body cap, request timeout — and would otherwise gain its first setting that is not about
+# the listener; [rate_limit] was given its own block for the same reason (D73). The name
+# covers both routes, and a server_url if a documentation portal on another origin ever
+# needs one, without a rename.
+#
+# A setting rather than a rule about env: deriving "off" from env = "production" would be
+# one line and no block, and would leave a production-like staging unable to opt in
+# without lying about its env — which keys the log format and every other environment-
+# shaped behaviour. A cargo feature was rejected for a blunter reason: it would ship
+# production a binary CI never tested.
+#
+# This is NOT the boolean [rate_limit] refuses to have. That rule is about a limit
+# switched off in staging and copied into production invisibly; here false is the
+# production state, stated in the production file, and the question a configuration review
+# asks is the opposite one — did somebody turn the document on?
+#
+# No startup check beyond deserialization: the only invalid value for a boolean is a
+# non-boolean, and the loader refuses that with its own message. Note that it also accepts
+# 1/on/yes and 0/off/no from the environment, so APP__DOCS__ENABLED=yes is on, not a
+# refusal.
+enabled = true

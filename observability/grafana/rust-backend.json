@@ -1,0 +1,294 @@
+{
+  "uid": "rust-backend",
+  "title": "rust-backend",
+  "description": "The service's requests, from its access line in Loki, and the collector's own counters, from Prometheus. Provisioned from observability/grafana/rust-backend.json: edit the file, not this page. Observability-stack spec §7.",
+  "editable": false,
+  "schemaVersion": 42,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Requests by route",
+      "description": "Access lines per route in each window (the panel's interval). Every path no route matched is the one series `unmatched`. Health probes count like any route. Requests, not unique clients.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "expr": "sum by (span_route) (count_over_time({service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" [$__auto]))",
+          "legendFormat": "{{span_route}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "5xx ratio by route",
+      "description": "5xx access lines over all access lines, per route in each window (D78). A route with requests and no 5xx reads 0. A handler that panics is answered 500 and is counted here (D80). A panic in background work (the worker, the Redis subscriber, a socket's task, a task a request detached) writes no access line and is not.",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "expr": "(\n  sum by (span_route) (count_over_time({service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" | status >= 500 [$__auto]))\n  or\n  0 * sum by (span_route) (count_over_time({service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" [$__auto]))\n)\n/\nsum by (span_route) (count_over_time({service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" [$__auto]))",
+          "legendFormat": "{{span_route}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "4xx by route",
+      "description": "Access lines with a 4xx status, per route in each window: auth failures, validation, 404, 429. Client outcomes, not faults of the service.",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "expr": "sum by (span_route) (count_over_time({service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" | status >= 400 | status < 500 [$__auto]))",
+          "legendFormat": "{{span_route}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "p95 latency by route",
+      "description": "95th percentile of the access line's latency, per route in each window. The integer before \" ms\" is read, so resolution is 1 ms and sub-millisecond reads as 0. Not span duration: a /ws span lasts as long as its socket (D79).",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "expr": "quantile_over_time(0.95, {service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" | label_format latency_ms=`{{ trimSuffix \" ms\" .latency }}` | unwrap latency_ms [$__auto]) by (span_route)",
+          "legendFormat": "{{span_route}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Lines by level (not an error rate)",
+      "description": "Every line the service wrote, counted by its level. Not an error rate: every 500 writes two ERROR lines (D78). For errors, read 5xx ratio by route.",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "expr": "sum by (level) (count_over_time({service_name=\"rust-backend\"} | json level [$__auto]))",
+          "legendFormat": "{{level}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "logs",
+      "title": "Log stream",
+      "description": "The service's lines as stored, byte for byte. Open a line's details: the request_id link opens its trace in Tempo.",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "expr": "{service_name=\"rust-backend\"}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Pipeline",
+      "description": "The collector's own counters, from Prometheus. Every count is a total since the collector started: the collector creates a failure counter only at the first failure, and a rate would never show that first one. If the collector is down, every Loki panel goes quiet and collector up reads 0. A send counts as failed only once the exporter's retries give up, about 5 minutes after the first attempt; until then it waits in the queue. Not the service's health.",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "up{job=\"otel-collector\"}",
+          "legendFormat": "collector up"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(otelcol_receiver_accepted_spans)",
+          "legendFormat": "spans accepted (right axis)"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(otelcol_receiver_refused_spans)",
+          "legendFormat": "spans refused"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(otelcol_exporter_send_failed_spans) or 0 * sum(otelcol_exporter_sent_spans)",
+          "legendFormat": "spans failed to send"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(otelcol_exporter_send_failed_log_records) or 0 * sum(otelcol_exporter_sent_log_records)",
+          "legendFormat": "log records failed to send"
+        }
+      ]
+    }
+  ]
+}

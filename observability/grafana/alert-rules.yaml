@@ -1,0 +1,118 @@
+# Grafana alert rules over the service's logs (D113; spec
+# 2026-11-23-background-loop-alerts, technical-spec §6 and §7). compose.yaml mounts this
+# file read-only into Grafana's alerting provisioning.
+#
+# One group of three Loki rules. Each rule counts, over 5 minutes, the shipped lines
+# whose message begins with its phrase. It fires above 0, with no pending period. Each
+# line is written only when something is wrong, so one occurrence is the alert, and
+# there is no threshold to choose. The phrases are an interface: tests/runbook.rs fails
+# if one leaves this file or the source line that writes it.
+#
+# No contact point and no notification policy are provisioned (D113, Q2), so a firing
+# is seen in Grafana only. README.md's Observability section, under Alerts, says what
+# each rule means and what to do, and where Grafana sends a firing.
+#
+# This file must hold no dollar sign, comments included. Grafana expands environment
+# variables in provisioning files, so one would be replaced before the YAML is read.
+# An edit takes effect at Grafana's next start.
+#
+# The dashboards provider reads the same directory, and loads only *.json, so it
+# ignores this file.
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: rust-backend
+    folder: rust-backend
+    interval: 1m
+    rules:
+      - uid: rust-backend-notice-undeliverable
+        title: A notice was marked undeliverable
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({service_name="rust-backend"} |= "the notice is undeliverable" | json message | message =~ "the notice is undeliverable.*" [5m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 'The delivery worker marked a notice undeliverable, so its account holder was not told. What it means and what to do is in README.md, section Observability, under Alerts.'
+        isPaused: false
+
+      - uid: rust-backend-worker-tick-panicked
+        title: A worker tick panicked
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({service_name="rust-backend"} |= "a worker tick panicked" | json message | message =~ "a worker tick panicked.*" [5m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 'A pass of the delivery worker panicked, and the loop carried on. What it means and what to do is in README.md, section Observability, under Alerts.'
+        isPaused: false
+
+      - uid: rust-backend-loop-ended-early
+        title: A background loop ended before shutdown
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({service_name="rust-backend"} |= "a background loop ended before shutdown was asked for" | json message | message =~ "a background loop ended before shutdown was asked for.*" [5m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 'A long-lived background task ended while the service was serving, and nothing restarts it. What it means and what to do is in README.md, section Observability, under Alerts.'
+        isPaused: false

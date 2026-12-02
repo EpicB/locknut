@@ -1,0 +1,113 @@
+# cargo-deny — supply-chain gate. Runs in CI (security.md §11, §12).
+#
+#     cargo install cargo-deny
+#     cargo deny check
+#
+# Written for cargo-deny 0.18. The `version = 2` keys older tutorials show are
+# deprecated there; v2 semantics are the only semantics now.
+
+[graph]
+# Only what we actually ship. Auditing wasm and android targets we do not build
+# produces findings nobody can act on.
+targets = [
+    { triple = "x86_64-unknown-linux-gnu" },
+    { triple = "aarch64-unknown-linux-gnu" },
+]
+all-features = true
+
+[advisories]
+# RUSTSEC advisories. An ignore entry needs a comment naming the advisory, why it
+# does not apply here, and what removes it — the one entry below is the standard.
+yanked = "deny"
+
+# RUSTSEC-2023-0071 (Marvin Attack) is a timing side-channel in the `rsa` crate's
+# RSA private-key operations, with no fixed release yet (RustCrypto/RSA#626). It does
+# not apply here: this backend signs and verifies JWTs with HS256 (HMAC-SHA256,
+# symmetric) only — src/web/extensions/jwt.rs constructs no RSA key and calls no RSA code path,
+# so the vulnerable private-key timing operation is never reached. `rsa` is linked but
+# never invoked; it is dragged in solely by jsonwebtoken 10.4's monolithic
+# `rust_crypto` provider feature (ed25519-dalek, hmac, p256, p384, rand, rsa, sha2),
+# which exposes no HS256-only subset that drops it. It is removed when `rsa` ships a
+# constant-time release clearing RUSTSEC-2023-0071, or when jsonwebtoken exposes an
+# HMAC-only feature that drops `rsa`. Switching to the `aws_lc_rs` provider is NOT the
+# exit — it reintroduces an OpenSSL-derived C library (aws-lc-sys, `OpenSSL` licence)
+# that the rustls-first stance and this file's own [bans] and permissive license
+# allow-list both reject. cargo-deny ignore entries carry no `expires` field, so the
+# review date lives here: revisit by 2026-10-01, or sooner when auth next touches
+# jsonwebtoken.
+ignore = [
+    { id = "RUSTSEC-2023-0071", reason = "HS256/HMAC-SHA256 only; this backend constructs no RSA key and reaches no RSA code path. `rsa` is linked but never invoked — it is pulled solely by jsonwebtoken 10.4's monolithic `rust_crypto` provider feature, which has no HS256-only subset that drops it, so the vulnerable RSA private-key timing path is unreachable. Removed when `rsa` ships a constant-time release clearing this advisory, or jsonwebtoken exposes an HMAC-only feature that drops `rsa`. The aws_lc_rs provider is not the exit: it reintroduces an OpenSSL-derived C dependency the rustls-first stance and this file's own bans and license allow-list reject." },
+]
+
+[licenses]
+# Permissive only. Anything copyleft reaching a linked dependency is a licensing
+# question for a human, not a default.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.9
+# This crate has no `license` field and is `publish = false`.
+private = { ignore = true }
+
+# Public-domain dedication, no reciprocal obligation. Scoped to the one crate
+# rather than allowed globally, so a new CC0 dependency still gets a decision.
+[[licenses.exceptions]]
+name = "tiny-keccak"
+allow = ["CC0-1.0"]
+
+# webpki-roots ships Mozilla's root-CA set as data, relicensed to CDLA-Permissive-2.0
+# in the 1.0 line. That is a permissive, non-reciprocal (non-copyleft) data licence,
+# not a code copyleft — acceptable here. It reaches us only transitively through
+# sqlx-core's rustls TLS stack (runtime-tokio-rustls), which the standards prefer over
+# OpenSSL, so it cannot be dropped. Scoped to the one crate, like tiny-keccak above,
+# so a new CDLA dependency still gets its own decision.
+[[licenses.exceptions]]
+name = "webpki-roots"
+allow = ["CDLA-Permissive-2.0"]
+
+# xxhash-rust is BSL-1.0 (Boost Software License 1.0): OSI-approved, FSF-Free,
+# permissive and non-copyleft — no reciprocal obligation and, unlike MIT, no
+# attribution required in binary distribution. Same permissive category as MIT/ISC,
+# just not one the allowlist happened to name. It reaches us only transitively as
+# redis 1.4's fast non-cryptographic hasher (`connection-manager`), so it cannot be
+# dropped without dropping the cache. Scoped to the one crate, like the exceptions
+# above, so a new BSL-1.0 dependency still gets its own decision.
+[[licenses.exceptions]]
+name = "xxhash-rust"
+allow = ["BSL-1.0"]
+
+# quoted_printable is 0BSD (BSD Zero Clause License): OSI-approved, public-domain
+# equivalent — a permissive, non-copyleft licence that, like CC0, drops even MIT's
+# attribution-in-binaries requirement. Same permissive category as the exceptions above,
+# just not one the allowlist happened to name. It reaches us only transitively as
+# lettre's quoted-printable MIME encoder (the SMTP transport/message builder), so it
+# cannot be dropped without dropping outbound mail. Scoped to the one crate, like the
+# exceptions above, so a new 0BSD dependency still gets its own decision.
+[[licenses.exceptions]]
+name = "quoted_printable"
+allow = ["0BSD"]
+
+[bans]
+# Duplicate versions are a fact of a real dependency graph — worth seeing, not
+# worth failing a build over. Revisit if the binary size becomes a problem.
+multiple-versions = "warn"
+# A wildcard version is an unpinned dependency by another name (security.md §10).
+wildcards = "deny"
+deny = [
+    # security.md: prefer rustls over anything needing OpenSSL headers on the host.
+    # This fires the day a crate is added with its default native-tls feature —
+    # which is the point. Turn the feature off, do not add an exception.
+    { crate = "openssl", use-instead = "rustls" },
+    { crate = "openssl-sys", use-instead = "rustls" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

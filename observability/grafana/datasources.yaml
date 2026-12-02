@@ -1,0 +1,45 @@
+# Grafana datasources. Observability-stack spec §6, §8.1.
+# Fixed uids: the dashboard and the links below reference them.
+# Grafana expands $VAR in provisioning files, so `$$` writes a literal `$`.
+
+apiVersion: 1
+
+datasources:
+  - name: Tempo
+    type: tempo
+    uid: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: false
+    jsonData:
+      # Trace -> lines: the service's stream, filtered to lines holding the span's
+      # request_id, over the span's range widened a minute each side (detached work
+      # writes after the response, D79).
+      tracesToLogsV2:
+        datasourceUid: loki
+        customQuery: true
+        query: '{service_name="rust-backend"} |= "$${__span.tags.request_id}"'
+        spanStartTimeShift: -1m
+        spanEndTimeShift: 1m
+
+  - name: Loki
+    type: loki
+    uid: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      # Line -> trace: the 32-hex request_id in the raw line, as a TraceQL query.
+      # A line whose id is `unavailable` does not match, so it gets no link.
+      derivedFields:
+        - name: request_id
+          matcherRegex: '"request_id":"([0-9a-f]{32})"'
+          datasourceUid: tempo
+          url: '{ span.request_id = "$${__value.raw}" }'
+
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    editable: false

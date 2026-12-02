@@ -1,0 +1,32 @@
+# Tempo, monolithic (-target=all, no Kafka). Observability-stack spec §8.1, §9.
+
+server:
+  http_listen_port: 3200
+
+# Grafana's Tempo datasource streams search results over HTTP.
+stream_over_http_enabled: true
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        # Tempo's receivers default to localhost; the collector reaches this one across
+        # the compose network, so the bind is stated (spec §8.2, §18 #19). Not published.
+        http:
+          endpoint: 0.0.0.0:4318
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+# Retention runs as a backend-worker job, which reads its compaction block (D88).
+backend_worker:
+  compaction:
+    block_retention: 336h
+
+usage_report:
+  reporting_enabled: false

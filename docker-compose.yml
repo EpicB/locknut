@@ -1,0 +1,55 @@
+# Local only. Nothing here is production. Passwords are local-only by design;
+# production credentials arrive from the platform.
+#
+# A plain `docker compose up -d` starts Postgres and Redis, and nothing else. The API
+# runs on the host via `cargo run`, which is faster than a rebuild loop through Docker.
+#
+# The `observability` profile runs the service in a container beside the stack in
+# observability/ (Tempo, Loki, Prometheus, Grafana and a collector), so its stdout and
+# spans reach them. Every service of that profile, the stack and the containerised
+# service alike, comes in through observability/local.yaml; this file holds none of
+# them. It needs GRAFANA_ADMIN_PASSWORD in the shell and the migrations applied
+# (`cargo run -- migrate up`), then:
+#
+#     docker compose -f docker-compose.yml -f observability/local.yaml \
+#       --profile observability up -d --build
+#
+# observability/local.yaml says why it is a separate file.
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      # `/var/lib/postgresql`, not `/var/lib/postgresql/data`. From 18 the official
+      # image keeps its data in a major-version subdirectory
+      # (`/var/lib/postgresql/18/docker`) so `pg_upgrade --link` can run without
+      # crossing a mount boundary, and its entrypoint *refuses to start* when it
+      # finds a mount at the old path — "there appears to be PostgreSQL data in
+      # /var/lib/postgresql/data (unused mount/volume)". See
+      # https://github.com/docker-library/postgres/pull/1259.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

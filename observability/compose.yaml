@@ -1,0 +1,110 @@
+# The observability stack: five pinned services under profile `observability`.
+# Observability-stack spec §8 (D90). No application service lives here.
+#
+# Included by reference: the deploy-pipeline folder's compose file includes this one,
+# and locally observability/local.yaml does. `include` resolves the relative paths
+# below against this file's directory; a second `-f` would resolve them against the
+# first file's instead, so do not name this file with `-f`.
+#
+# Contract (spec §8.1): this path, profile `observability`, service `otel-collector`
+# on 4318, the variable GRAFANA_ADMIN_PASSWORD, and 2048 MB of memory in total
+# (256 + 512 + 512 + 512 + 256).
+#
+# Every published port binds 127.0.0.1. Grafana is reached by SSH local forward.
+# Tempo, Loki and Prometheus are reachable on the compose network only.
+#
+# An upgrade is a commit that changes one pin (tag and digest) and re-runs the
+# walkthrough.
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.161.0@sha256:fd328de2552466ad78385e1b1289c3f2402b1c45f265b252aab1955b42845ac1
+    profiles: [observability]
+    # Root, because the runtime's log files are 0640 root:root in a 0710 directory
+    # (spec §18 #11). Owner bits suffice, so every capability is dropped.
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      # A first run reads every container's rotated logs on the host before the
+      # filter drops the unlabelled ones; keep the Go heap under the limit.
+      GOMEMLIMIT: 200MiB
+    volumes:
+      - ./collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - otel-collector-data:/var/lib/otelcol/file_storage
+    ports:
+      - "127.0.0.1:4318:4318"
+    mem_limit: 256m
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo:3.0.3@sha256:0296560ac66f8a3600d7fb3014a52c189d4d9c3549ad6ff441bf2409855d68d5
+    profiles: [observability]
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    mem_limit: 512m
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.7.8@sha256:1107dd5274e0ada47e42472b7a7e71f3b2a2fe878878108f3e2f9e51528f0193
+    profiles: [observability]
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    mem_limit: 512m
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+    profiles: [observability]
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 512m
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.2@sha256:ac461fb352abc50da10a51c7d02462e9c05488f11f53f14b3ad79a8145f638a0
+    profiles: [observability]
+    environment:
+      # Required, with no fallback: compose refuses to create the profile's containers
+      # without it. Grafana reads it only when it first creates its built-in admin, on
+      # an empty data volume; setting it later changes nothing (spec §8.4).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD to start the observability profile}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      # Only loki, prometheus and tempo are used; each disabled plugin is one backend process less in 256 MB, and is not downloaded.
+      GF_PLUGINS_DISABLE_PLUGINS: elasticsearch,grafana-advisor-app,grafana-exploretraces-app,grafana-lokiexplore-app,grafana-metricsdrilldown-app,grafana-postgresql-datasource,grafana-pyroscope-app,grafana-pyroscope-datasource,influxdb,jaeger,mssql,mysql,opentsdb,stackdriver,zipkin
+      # The image bundles prometheus 13.1.7 and tempo 13.1.5; these are the versions verified with the join, which a fresh data volume downloads once. Pinned here, as an image is.
+      GF_PLUGINS_PREINSTALL: prometheus@13.2.1,tempo@13.2.2
+      # Never upgrade an installed plugin at startup: a version changes by a commit here, as an image pin does (criterion 17).
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
+      # 3000 is the default of many JavaScript dev servers. Grafana listens on the port it publishes, so
+      # its default root URL, which alert and share links use, is the address a browser opens.
+      GF_SERVER_HTTP_PORT: "3300"
+      # Go's default GC lets the heap double past live before collecting, which the 256 MB limit OOM-kills; the rest is plugins and page cache.
+      GOMEMLIMIT: 160MiB
+    volumes:
+      - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/rust-backend.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/rust-backend.yaml:ro
+      - ./grafana/alert-rules.yaml:/etc/grafana/provisioning/alerting/rust-backend.yaml:ro
+      # The directory, not the dashboard file: a bind of a missing file would make
+      # Docker create a directory in its place.
+      - ./grafana:/etc/grafana/dashboards/rust-backend:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3300:3300"
+    mem_limit: 256m
+    restart: unless-stopped
+
+volumes:
+  otel-collector-data:
+  tempo-data:
+  loki-data:
+  prometheus-data:
+  grafana-data:
