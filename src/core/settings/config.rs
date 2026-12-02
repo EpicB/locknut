@@ -213,11 +213,11 @@ pub struct AuthSettings {
     pub jwt_secret: String,
 
     /// The `iss` claim, set on every token and verified on the way back in
-    /// (security.md §4). Not a secret; e.g. `"rust-backend"`.
+    /// (security.md §4). Not a secret; e.g. `"locknut"`.
     pub jwt_issuer: String,
 
     /// The `aud` claim, set on every token and verified on the way back in. Not a
-    /// secret; e.g. `"rust-backend-spa"`.
+    /// secret; e.g. `"locknut-spa"`.
     pub jwt_audience: String,
 
     /// Access-token lifetime in seconds — short, so a leaked access token expires soon

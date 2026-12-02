@@ -99,8 +99,8 @@ max_bytes = 5242880
 # the Argon2 costs and rate-limit thresholds are meant to be reviewed against the
 # production target rather than silently carried over from the development defaults
 # (D12, security.md §12).
-jwt_issuer = "rust-backend"
-jwt_audience = "rust-backend-spa"
+jwt_issuer = "locknut"
+jwt_audience = "locknut-spa"
 access_ttl_secs = 900
 refresh_ttl_secs = 2592000
 # Argon2id costs: the default starting point, to be raised once benchmarked against the

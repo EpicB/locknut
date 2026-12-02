@@ -23,11 +23,11 @@ apiVersion: 1
 
 groups:
   - orgId: 1
-    name: rust-backend
-    folder: rust-backend
+    name: locknut
+    folder: locknut
     interval: 1m
     rules:
-      - uid: rust-backend-notice-undeliverable
+      - uid: locknut-notice-undeliverable
         title: A notice was marked undeliverable
         condition: B
         data:
@@ -39,7 +39,7 @@ groups:
             model:
               refId: A
               queryType: instant
-              expr: 'sum(count_over_time({service_name="rust-backend"} |= "the notice is undeliverable" | json message | message =~ "the notice is undeliverable.*" [5m]))'
+              expr: 'sum(count_over_time({service_name="locknut"} |= "the notice is undeliverable" | json message | message =~ "the notice is undeliverable.*" [5m]))'
           - refId: B
             datasourceUid: __expr__
             model:
@@ -57,7 +57,7 @@ groups:
           summary: 'The delivery worker marked a notice undeliverable, so its account holder was not told. What it means and what to do is in README.md, section Observability, under Alerts.'
         isPaused: false
 
-      - uid: rust-backend-worker-tick-panicked
+      - uid: locknut-worker-tick-panicked
         title: A worker tick panicked
         condition: B
         data:
@@ -69,7 +69,7 @@ groups:
             model:
               refId: A
               queryType: instant
-              expr: 'sum(count_over_time({service_name="rust-backend"} |= "a worker tick panicked" | json message | message =~ "a worker tick panicked.*" [5m]))'
+              expr: 'sum(count_over_time({service_name="locknut"} |= "a worker tick panicked" | json message | message =~ "a worker tick panicked.*" [5m]))'
           - refId: B
             datasourceUid: __expr__
             model:
@@ -87,7 +87,7 @@ groups:
           summary: 'A pass of the delivery worker panicked, and the loop carried on. What it means and what to do is in README.md, section Observability, under Alerts.'
         isPaused: false
 
-      - uid: rust-backend-loop-ended-early
+      - uid: locknut-loop-ended-early
         title: A background loop ended before shutdown
         condition: B
         data:
@@ -99,7 +99,7 @@ groups:
             model:
               refId: A
               queryType: instant
-              expr: 'sum(count_over_time({service_name="rust-backend"} |= "a background loop ended before shutdown was asked for" | json message | message =~ "a background loop ended before shutdown was asked for.*" [5m]))'
+              expr: 'sum(count_over_time({service_name="locknut"} |= "a background loop ended before shutdown was asked for" | json message | message =~ "a background loop ended before shutdown was asked for.*" [5m]))'
           - refId: B
             datasourceUid: __expr__
             model:

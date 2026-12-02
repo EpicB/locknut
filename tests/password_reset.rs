@@ -55,7 +55,7 @@
 //! binary; what this tier can and does assert is the **data** the service hands the sender: six
 //! digits, the configured TTL, the configured attempt budget.
 //!
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
 
 mod common;
 
@@ -71,16 +71,16 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode, header};
 use chrono::{DateTime, Duration, Utc};
 use http_body_util::BodyExt;
-use rust_backend::core::entities::{password_reset_code, user};
-use rust_backend::core::extensions::reset_code;
-use rust_backend::core::notifications::email::IEmailSender;
-use rust_backend::core::settings::config::{RedisSettings, Settings};
-use rust_backend::core::settings::error::AppError;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::Q;
-use rust_backend::migrations::Migrator;
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::web::startup::{self, AppState};
+use locknut::core::entities::{password_reset_code, user};
+use locknut::core::extensions::reset_code;
+use locknut::core::notifications::email::IEmailSender;
+use locknut::core::settings::config::{RedisSettings, Settings};
+use locknut::core::settings::error::AppError;
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::Q;
+use locknut::migrations::Migrator;
+use locknut::utilities::redis::RedisHandle;
+use locknut::web::startup::{self, AppState};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
     ColumnTrait, ConnectOptions, ConnectionTrait, Database, DatabaseBackend, DatabaseConnection,

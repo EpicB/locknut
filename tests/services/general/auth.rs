@@ -101,7 +101,7 @@ fn cheap_settings() -> Settings {
             username: String::new(),
             password: String::new(),
             from_address: "no-reply@example.com".to_owned(),
-            from_name: "rust-backend".to_owned(),
+            from_name: "locknut".to_owned(),
             tls: SmtpTls::None,
         },
         sms: SmsSettings {
@@ -118,8 +118,8 @@ fn cheap_settings() -> Settings {
         },
         auth: AuthSettings {
             jwt_secret: TEST_JWT_SECRET.to_owned(),
-            jwt_issuer: "rust-backend".to_owned(),
-            jwt_audience: "rust-backend-spa".to_owned(),
+            jwt_issuer: "locknut".to_owned(),
+            jwt_audience: "locknut-spa".to_owned(),
             access_ttl_secs: 900,
             refresh_ttl_secs: 2_592_000,
             argon2_memory_kib: 8,

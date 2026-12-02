@@ -107,10 +107,10 @@ use sea_orm::{
 };
 use sea_orm_migration::MigratorTrait;
 
-use rust_backend::core::entities::{language, resource_key, resource_value};
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::{Q, Repository, RepositoryEntity};
-use rust_backend::migrations::Migrator;
+use locknut::core::entities::{language, resource_key, resource_value};
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::{Q, Repository, RepositoryEntity};
+use locknut::migrations::Migrator;
 
 // === Fixture values ============================================================
 
@@ -1104,7 +1104,7 @@ async fn a_soft_deleted_key_removes_its_strings_even_though_its_value_row_is_sti
 ///
 /// This asserts current, intended repository behaviour, not a defect: `filtered_select` applies
 /// D16's predicate to `E` alone, and the inner join it adds for
-/// [`QueryOptions::join`](rust_backend::infrastructure::persistence::QueryOptions::join) carries no predicate of its own,
+/// [`QueryOptions::join`](locknut::infrastructure::persistence::QueryOptions::join) carries no predicate of its own,
 /// so a soft-deleted `resource_keys` row is invisible through the join. The statement below is
 /// one `SELECT`, it is the shape that saves two round trips, and it serves text that has been
 /// retired.

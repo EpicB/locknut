@@ -75,7 +75,7 @@
 //! not-regressed set) are other boxes'. There is no `#[ignore]` anywhere in this file and no
 //! condition under which a test here is skipped (CLAUDE rule 10).
 //!
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
 //! [`OnceLock`]: std::sync::OnceLock
 
 mod common;
@@ -90,22 +90,22 @@ use axum::http::StatusCode;
 use axum::http::header::SEC_WEBSOCKET_PROTOCOL;
 use chrono::Duration as ChronoDuration;
 use futures_util::StreamExt;
-use rust_backend::core::entities::user;
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::notifications::email::IEmailSender;
-use rust_backend::core::services::general::auth::IAuthService;
-use rust_backend::core::settings::config::Settings;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::core::utilities::realtime::IRealtimePush;
-use rust_backend::infrastructure::persistence::{Q, RepositoryFactory};
-use rust_backend::migrations::Migrator;
-use rust_backend::utilities::realtime::{
+use locknut::core::entities::user;
+use locknut::core::enums::UserRole;
+use locknut::core::notifications::email::IEmailSender;
+use locknut::core::services::general::auth::IAuthService;
+use locknut::core::settings::config::Settings;
+use locknut::core::settings::session::SessionContext;
+use locknut::core::utilities::realtime::IRealtimePush;
+use locknut::infrastructure::persistence::{Q, RepositoryFactory};
+use locknut::migrations::Migrator;
+use locknut::utilities::realtime::{
     CLOSE_GOING_AWAY, CLOSE_SESSION_REVOKED, CLOSE_TOKEN_EXPIRED, CloseCode, ConnectionRegistry,
     RealtimeMessage,
 };
-use rust_backend::web::controllers::ws::REALTIME_SUBPROTOCOL;
-use rust_backend::web::extensions::jwt;
-use rust_backend::web::startup;
+use locknut::web::controllers::ws::REALTIME_SUBPROTOCOL;
+use locknut::web::extensions::jwt;
+use locknut::web::startup;
 use sea_orm::{
     ColumnTrait, ConnectOptions, ConnectionTrait, Database, DatabaseBackend, DatabaseConnection,
     IntoActiveModel, Statement,
@@ -543,7 +543,7 @@ impl TestApp {
                 stall,
             });
             let auth: Arc<dyn IAuthService> = Arc::new(
-                rust_backend::services::general::auth::AuthService::new(
+                locknut::services::general::auth::AuthService::new(
                     state.db.clone(),
                     Arc::clone(&state.settings),
                     mail,

@@ -10,9 +10,9 @@
 apiVersion: 1
 
 providers:
-  - name: rust-backend
+  - name: locknut
     type: file
     disableDeletion: true
     allowUiUpdates: false
     options:
-      path: /etc/grafana/dashboards/rust-backend
+      path: /etc/grafana/dashboards/locknut

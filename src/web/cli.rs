@@ -10,12 +10,12 @@ use crate::core::enums::UserRole;
 use crate::core::settings::session::SessionContext;
 use crate::infrastructure::persistence::{Q, Repository};
 
-/// Parsed command line for the `rust-backend` binary.
+/// Parsed command line for the `locknut` binary.
 ///
 /// [`command`](Self::command) is `None` for a bare invocation, which the entry point
 /// reads as "start the HTTP server". Any `Some` variant runs and exits instead.
 #[derive(Debug, Parser)]
-#[command(name = "rust-backend", version, about, long_about = None)]
+#[command(name = "locknut", version, about, long_about = None)]
 pub struct Cli {
     /// The subcommand to run, or `None` to start the HTTP server.
     #[command(subcommand)]

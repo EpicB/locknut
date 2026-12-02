@@ -131,7 +131,7 @@ pub async fn init(
 
     let tracer = provider.tracer(env!("CARGO_PKG_NAME"));
     let allow = Targets::new()
-        .with_target("rust_backend", Level::INFO)
+        .with_target("locknut", Level::INFO)
         .with_target("tower_http", Level::INFO);
 
     let installed = match settings.log_format {

@@ -73,10 +73,7 @@ fn two_storage_names_differ() {
 
 #[tokio::test]
 async fn a_second_write_to_the_same_path_is_refused_rather_than_overwriting() {
-    let dir = std::env::temp_dir().join(format!(
-        "rust-backend-upload-service-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("locknut-upload-service-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create the temp directory");
     let path = dir.join("create-new-probe.bin");
     let _ = std::fs::remove_file(&path);
@@ -102,7 +99,7 @@ async fn a_second_write_to_the_same_path_is_refused_rather_than_overwriting() {
 #[tokio::test]
 async fn a_write_into_a_missing_directory_is_a_storage_error_naming_no_filename() {
     let missing = std::env::temp_dir()
-        .join(format!("rust-backend-absent-{}", std::process::id()))
+        .join(format!("locknut-absent-{}", std::process::id()))
         .join("nested")
         .join("deadbeefdeadbeefdeadbeefdeadbeef.png");
 

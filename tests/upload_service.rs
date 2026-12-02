@@ -52,8 +52,8 @@
 //! harness pointed at the wrong schema, and for a count that reads a table nobody inserted into
 //! — three ways to be green for a reason that has nothing to do with the rollback.
 //!
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
-//! [`UploadService`]: rust_backend::services::general::upload::UploadService
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
+//! [`UploadService`]: locknut::services::general::upload::UploadService
 
 mod common;
 
@@ -66,15 +66,15 @@ use sea_orm::{
 };
 use sea_orm_migration::MigratorTrait;
 
-use rust_backend::core::entities::upload;
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::services::general::upload::IUploadService;
-use rust_backend::core::settings::error::AppError;
-use rust_backend::core::upload_filename::UploadFilename;
-use rust_backend::infrastructure::persistence::{Q, RepositoryFactory};
-use rust_backend::migrations::Migrator;
-use rust_backend::services::general::upload::UploadService;
-use rust_backend::web::middlewares::current_user::CurrentUser;
+use locknut::core::entities::upload;
+use locknut::core::enums::UserRole;
+use locknut::core::services::general::upload::IUploadService;
+use locknut::core::settings::error::AppError;
+use locknut::core::upload_filename::UploadFilename;
+use locknut::infrastructure::persistence::{Q, RepositoryFactory};
+use locknut::migrations::Migrator;
+use locknut::services::general::upload::UploadService;
+use locknut::web::middlewares::current_user::CurrentUser;
 
 // === Fixture values ============================================================
 
@@ -128,7 +128,7 @@ fn unique_schema() -> String {
 /// it and leaves that one absent.
 fn temp_root(suffix: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!(
-        "rust-backend-upload-service-{}-{suffix}-{}",
+        "locknut-upload-service-{}-{suffix}-{}",
         std::process::id(),
         COUNTER.fetch_add(1, Ordering::Relaxed)
     ));

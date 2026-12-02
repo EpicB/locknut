@@ -35,11 +35,11 @@ use sea_orm::{
 };
 use sea_orm_migration::MigratorTrait;
 
-use rust_backend::core::entities::{refresh_token, user};
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::{Q, Repository, RepositoryEntity};
-use rust_backend::migrations::Migrator;
+use locknut::core::entities::{refresh_token, user};
+use locknut::core::enums::UserRole;
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::{Q, Repository, RepositoryEntity};
+use locknut::migrations::Migrator;
 
 // === Harness ===================================================================
 

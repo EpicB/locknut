@@ -120,8 +120,8 @@
 //! local variable. `tests/notifications.rs::wait_for_log` prints its buffer deliberately,
 //! because what it is hunting for is a secret it cannot otherwise name; nothing here needs that.
 //!
-//! [`Migrator`]: rust_backend::migrations::Migrator
-//! [`AuthService`]: rust_backend::services::general::auth::AuthService
+//! [`Migrator`]: locknut::migrations::Migrator
+//! [`AuthService`]: locknut::services::general::auth::AuthService
 
 mod common;
 
@@ -142,18 +142,18 @@ use sea_orm_migration::MigratorTrait;
 use tokio::sync::{Barrier, watch};
 use tokio::task::JoinHandle;
 
-use rust_backend::core::entities::{outbox_message, password_reset_code, refresh_token, user};
-use rust_backend::core::enums::{OutboxKind, UserRole};
-use rust_backend::core::notifications::email::IEmailSender;
-use rust_backend::core::services::general::auth::IAuthService;
-use rust_backend::core::settings::config::Settings;
-use rust_backend::core::settings::error::AppError;
-use rust_backend::core::utilities::realtime::IRealtimePush;
-use rust_backend::infrastructure::persistence::{Q, RepositoryFactory};
-use rust_backend::migrations::Migrator;
-use rust_backend::services::general::auth::AuthService;
-use rust_backend::utilities::realtime::ConnectionRegistry;
-use rust_backend::utilities::workflows::worker::{Delivery, SWEEP_BATCH, Worker, retry_delay};
+use locknut::core::entities::{outbox_message, password_reset_code, refresh_token, user};
+use locknut::core::enums::{OutboxKind, UserRole};
+use locknut::core::notifications::email::IEmailSender;
+use locknut::core::services::general::auth::IAuthService;
+use locknut::core::settings::config::Settings;
+use locknut::core::settings::error::AppError;
+use locknut::core::utilities::realtime::IRealtimePush;
+use locknut::infrastructure::persistence::{Q, RepositoryFactory};
+use locknut::migrations::Migrator;
+use locknut::services::general::auth::AuthService;
+use locknut::utilities::realtime::ConnectionRegistry;
+use locknut::utilities::workflows::worker::{Delivery, SWEEP_BATCH, Worker, retry_delay};
 
 use common::CapturingEmailSender;
 use common::notice_senders::{GatedNoticeSender, RefusingNoticeSender};
@@ -1742,9 +1742,7 @@ async fn seed_refresh_token(
     factory
         .repository::<refresh_token::Entity>(&common::actor_session(&user_id.to_string()))
         .add(refresh_token::ActiveModel {
-            token_hash: Set(rust_backend::web::extensions::refresh_token::hash(
-                presented,
-            )),
+            token_hash: Set(locknut::web::extensions::refresh_token::hash(presented)),
             user_id: Set(user_id),
             expires_at: Set(expires_at),
             consumed_at: Set(consumed_at),
@@ -1771,7 +1769,7 @@ async fn seed_reset_code(
         .repository::<password_reset_code::Entity>(&common::anonymous_session())
         .add(password_reset_code::ActiveModel {
             user_id: Set(user_id),
-            code_hash: Set(rust_backend::core::extensions::reset_code::hash(code)),
+            code_hash: Set(locknut::core::extensions::reset_code::hash(code)),
             expires_at: Set(expires_at),
             consumed_at: Set(consumed_at),
             ..Default::default()
@@ -2645,7 +2643,7 @@ async fn a_backlog_larger_than_one_batch_is_worked_off_over_consecutive_passes()
 /// only when its next tick came round would take up to this long to stop, and [`PROMPTLY`] is a
 /// quarter of it.
 ///
-/// [`tick_period`]: rust_backend::utilities::workflows::worker
+/// [`tick_period`]: locknut::utilities::workflows::worker
 const FAST_POLL: StdDuration = StdDuration::from_secs(1);
 
 /// The sweep interval every test in this tier runs at: an hour, which — because an interval's
@@ -3386,7 +3384,7 @@ async fn a_subcommand_boots_the_binary_and_starts_no_delivery_worker() {
 
     // `std::process::Command` on the test's own thread: `tokio::process` is not a feature this
     // crate enables, and there is nothing else for this runtime to do while the child runs.
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_rust-backend"))
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_locknut"))
         .args(["migrate", "status"])
         // `Settings::load` reads `config/default.toml` relative to the working directory.
         .current_dir(env!("CARGO_MANIFEST_DIR"))
@@ -3396,7 +3394,7 @@ async fn a_subcommand_boots_the_binary_and_starts_no_delivery_worker() {
         .env("APP__OBSERVABILITY__LOG_LEVEL", "debug")
         .env_remove("RUST_LOG")
         .output()
-        .expect("the rust-backend binary runs");
+        .expect("the locknut binary runs");
 
     // Both streams: the subscriber writes to stdout and `main`'s error path to stderr, and the
     // assertion below is about every line the process produced, wherever it went.

@@ -22,9 +22,9 @@ use sea_orm::{
 use common::{fixture_plain, fixture_widget};
 use fixture_plain::Entity as Plain;
 use fixture_widget::{Column, Entity as Widget, Model as WidgetModel};
-use rust_backend::core::settings::error::AppError;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::{Q, Repository, RepositoryEntity, SortDirection};
+use locknut::core::settings::error::AppError;
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::{Q, Repository, RepositoryEntity, SortDirection};
 
 // === Harness helpers ===========================================================
 

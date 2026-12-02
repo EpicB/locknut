@@ -119,7 +119,7 @@
 //! is where the fail-open posture is pinned over a dead store.
 //!
 //! [`MockDatabase`]: sea_orm::MockDatabase
-//! [`require_role`]: rust_backend::web::middlewares::current_user::require_role
+//! [`require_role`]: locknut::web::middlewares::current_user::require_role
 
 mod common;
 
@@ -143,13 +143,13 @@ use sea_orm_migration::MigratorTrait;
 use serde_json::json;
 use tower::ServiceExt;
 
-use rust_backend::core::entities::user;
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::settings::config::RedisSettings;
-use rust_backend::migrations::Migrator;
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::web::extensions::jwt;
-use rust_backend::web::startup::{self, AppState};
+use locknut::core::entities::user;
+use locknut::core::enums::UserRole;
+use locknut::core::settings::config::RedisSettings;
+use locknut::migrations::Migrator;
+use locknut::utilities::redis::RedisHandle;
+use locknut::web::extensions::jwt;
+use locknut::web::startup::{self, AppState};
 
 // === The router's own declaration of what it mounts =============================
 

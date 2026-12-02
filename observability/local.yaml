@@ -35,7 +35,7 @@ services:
   app:
     # The repository root, where the Dockerfile is: see the note on paths above.
     build: .
-    image: rust-backend:local
+    image: locknut:local
     pull_policy: build
     profiles: [observability]
     # Listed one by one, with no env_file: the developer's .env holds localhost URLs

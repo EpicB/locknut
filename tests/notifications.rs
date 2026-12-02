@@ -95,10 +95,10 @@
 //! - **The reset itself.** Its status codes, its rows, its budgets and its limits are
 //!   `tests/password_reset.rs`'s; they appear here only as the setup that gets a notice sent.
 //!
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
 //! [`OnceLock`]: std::sync::OnceLock
-//! [`MailTransport`]: rust_backend::infrastructure::notifications::MailTransport
-//! [`SmsClient`]: rust_backend::infrastructure::notifications::SmsClient
+//! [`MailTransport`]: locknut::infrastructure::notifications::MailTransport
+//! [`SmsClient`]: locknut::infrastructure::notifications::SmsClient
 
 mod common;
 
@@ -117,24 +117,24 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode, header};
 use chrono::{DateTime, Duration, Utc};
 use http_body_util::BodyExt;
-use rust_backend::core::PhoneNumber;
-use rust_backend::core::entities::{outbox_message, password_reset_code, user};
-use rust_backend::core::enums::OutboxKind;
-use rust_backend::core::extensions::reset_code;
-use rust_backend::core::notifications::email::IEmailSender;
-use rust_backend::core::notifications::sms::ISmsSender;
-use rust_backend::core::settings::config::{RedisSettings, Settings, SmsSettings};
-use rust_backend::core::settings::error::AppError;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::core::utilities::realtime::IRealtimePush;
-use rust_backend::infrastructure::notifications::SmsClient;
-use rust_backend::infrastructure::persistence::Q;
-use rust_backend::migrations::Migrator;
-use rust_backend::services::general::auth::AuthService;
-use rust_backend::utilities::realtime::RedisFanout;
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::utilities::workflows::worker::{Delivery, SweepReport, Worker};
-use rust_backend::web::startup::{self, AppState};
+use locknut::core::PhoneNumber;
+use locknut::core::entities::{outbox_message, password_reset_code, user};
+use locknut::core::enums::OutboxKind;
+use locknut::core::extensions::reset_code;
+use locknut::core::notifications::email::IEmailSender;
+use locknut::core::notifications::sms::ISmsSender;
+use locknut::core::settings::config::{RedisSettings, Settings, SmsSettings};
+use locknut::core::settings::error::AppError;
+use locknut::core::settings::session::SessionContext;
+use locknut::core::utilities::realtime::IRealtimePush;
+use locknut::infrastructure::notifications::SmsClient;
+use locknut::infrastructure::persistence::Q;
+use locknut::migrations::Migrator;
+use locknut::services::general::auth::AuthService;
+use locknut::utilities::realtime::RedisFanout;
+use locknut::utilities::redis::RedisHandle;
+use locknut::utilities::workflows::worker::{Delivery, SweepReport, Worker};
+use locknut::web::startup::{self, AppState};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
     ColumnTrait, ConnectOptions, ConnectionTrait, Database, DatabaseBackend, DatabaseConnection,

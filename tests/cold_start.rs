@@ -1,4 +1,4 @@
-//! The cold-start rig: the real `rust-backend` binary, started under the production layering
+//! The cold-start rig: the real `locknut` binary, started under the production layering
 //! against the test Postgres and Redis and timed from outside the process (spec
 //! `2026-09-23-deploy-runbook-and-cold-start-budget`, technical-spec §7 and §8).
 //!
@@ -72,7 +72,7 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement, T
 use sea_orm_migration::MigratorTrait;
 use tokio::runtime::Runtime;
 
-use rust_backend::migrations::Migrator;
+use locknut::migrations::Migrator;
 
 // === Constants ================================================================
 
@@ -87,7 +87,7 @@ const SPEC: &str = "2026-09-23-deploy-runbook-and-cold-start-budget";
 const SPEC_FOLDER: &str = ".agent-os/specs/2026-09-23-deploy-runbook-and-cold-start-budget/";
 
 /// The binary under measurement: the one `cargo test` built, in the profile it built.
-const BINARY: &str = env!("CARGO_BIN_EXE_rust-backend");
+const BINARY: &str = env!("CARGO_BIN_EXE_locknut");
 
 /// The crate root, where `git` is asked about the commit.
 const MANIFEST_DIR: &str = env!("CARGO_MANIFEST_DIR");

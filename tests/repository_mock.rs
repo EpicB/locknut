@@ -11,9 +11,9 @@
 mod common;
 
 use common::fixture_widget::{self, Entity as Widget};
-use rust_backend::core::settings::error::AppError;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::{Q, Repository, SortDirection};
+use locknut::core::settings::error::AppError;
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::{Q, Repository, SortDirection};
 use sea_orm::{DatabaseBackend, EntityTrait, MockDatabase, RelationDef, Statement, Value};
 
 /// Runs `query` as a `get_list` over a mock Postgres connection that returns one empty
@@ -40,7 +40,7 @@ async fn list_statement(query: Q<Widget>) -> Statement {
 }
 
 /// The query boxes 9.1–9.3 share: a client sort key resolved through the allowlist, and a
-/// page size well over [`MAX_PAGE_SIZE`](rust_backend::infrastructure::persistence::MAX_PAGE_SIZE) so the clamp
+/// page size well over [`MAX_PAGE_SIZE`](locknut::infrastructure::persistence::MAX_PAGE_SIZE) so the clamp
 /// fires.
 fn ordered_and_clamped() -> Q<Widget> {
     Q::<Widget>::new()

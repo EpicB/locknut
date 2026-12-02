@@ -24,8 +24,8 @@
 //! rather than being rewritten, so the argument a reader finds here is the one that was made
 //! for it.
 //!
-//! [`IEmailSender`]: rust_backend::core::notifications::email::IEmailSender
-//! [`MailTransport`]: rust_backend::infrastructure::notifications::MailTransport
+//! [`IEmailSender`]: locknut::core::notifications::email::IEmailSender
+//! [`MailTransport`]: locknut::infrastructure::notifications::MailTransport
 
 use std::net::TcpListener;
 use std::sync::Arc;
@@ -33,10 +33,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration as StdDuration;
 
 use async_trait::async_trait;
-use rust_backend::core::notifications::email::IEmailSender;
-use rust_backend::core::settings::config::SmtpSettings;
-use rust_backend::core::settings::error::AppError;
-use rust_backend::infrastructure::notifications::MailTransport;
+use locknut::core::notifications::email::IEmailSender;
+use locknut::core::settings::config::SmtpSettings;
+use locknut::core::settings::error::AppError;
+use locknut::infrastructure::notifications::MailTransport;
 use tokio::sync::Semaphore;
 
 /// An [`IEmailSender`] that delivers the reset message and **refuses the notice**, exactly as a

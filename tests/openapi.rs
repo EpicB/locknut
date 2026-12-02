@@ -71,9 +71,9 @@ use sea_orm::{DatabaseBackend, MockDatabase};
 use serde_json::Value;
 use tower::ServiceExt;
 
-use rust_backend::core::settings::config::Settings;
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::web::startup;
+use locknut::core::settings::config::Settings;
+use locknut::utilities::redis::RedisHandle;
+use locknut::web::startup;
 
 // The two class lists this file asks the document about. They live in `tests/common/mod.rs`
 // because three binaries now read them — this one, `tests/rate_limit.rs` and

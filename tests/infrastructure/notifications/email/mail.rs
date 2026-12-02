@@ -14,7 +14,7 @@ fn smtp_settings(tls: SmtpTls, password: &str) -> SmtpSettings {
         username: String::new(),
         password: password.to_owned(),
         from_address: "no-reply@example.com".to_owned(),
-        from_name: "rust-backend".to_owned(),
+        from_name: "locknut".to_owned(),
         tls,
     }
 }

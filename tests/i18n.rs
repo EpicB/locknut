@@ -112,7 +112,7 @@
 //! re-serialized from them (property 9's section says why the difference matters here).
 //!
 //! [`ConnectOptions::set_schema_search_path`]: sea_orm::ConnectOptions::set_schema_search_path
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
 
 mod common;
 
@@ -135,14 +135,14 @@ use sea_orm_migration::MigratorTrait;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use rust_backend::core::entities::{language, lookup, resource_key, resource_value, user};
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::settings::config::RedisSettings;
-use rust_backend::infrastructure::persistence::Q;
-use rust_backend::migrations::Migrator;
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::web::extensions::jwt;
-use rust_backend::web::startup::{self, AppState};
+use locknut::core::entities::{language, lookup, resource_key, resource_value, user};
+use locknut::core::enums::UserRole;
+use locknut::core::settings::config::RedisSettings;
+use locknut::infrastructure::persistence::Q;
+use locknut::migrations::Migrator;
+use locknut::utilities::redis::RedisHandle;
+use locknut::web::extensions::jwt;
+use locknut::web::startup::{self, AppState};
 
 // === Fixture values ============================================================
 
@@ -812,7 +812,7 @@ async fn a_live_language_with_no_strings_is_an_empty_object_and_not_the_404() {
 /// spelling is compared against the canonical response's bytes, and the canonical body is pinned
 /// to a literal first so the comparison cannot be satisfied by four identical `{}`s.
 ///
-/// [`LanguageCode`]: rust_backend::core::LanguageCode
+/// [`LanguageCode`]: locknut::core::LanguageCode
 #[tokio::test]
 async fn a_stored_language_code_is_reachable_in_every_casing() {
     let app = TestApp::new().await;

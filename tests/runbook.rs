@@ -50,7 +50,7 @@
 
 use std::ops::Range;
 
-use rust_backend::migrations::Migrator;
+use locknut::migrations::Migrator;
 use sea_orm_migration::MigratorTrait;
 
 /// The spec the runbook tests enforce, named in each of their failures so a reader has a folder
@@ -323,7 +323,7 @@ const MAIN_SOURCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/main.rs");
 
 /// The `grafana` service's line that mounts the rules file read-only (technical-spec §6).
 const ALERT_RULES_MOUNT: &str =
-    "- ./grafana/alert-rules.yaml:/etc/grafana/provisioning/alerting/rust-backend.yaml:ro";
+    "- ./grafana/alert-rules.yaml:/etc/grafana/provisioning/alerting/locknut.yaml:ro";
 
 /// README.md's section on the local stack, and the subsection each rule's annotation sends a
 /// reader to.
@@ -384,7 +384,7 @@ fn the_alert_rules_match_lines_the_code_writes() {
             ));
         }
         let query = format!(
-            r#"sum(count_over_time({{service_name="rust-backend"}} |= "{phrase}" | json message | message =~ "{phrase}.*" [5m]))"#
+            r#"sum(count_over_time({{service_name="locknut"}} |= "{phrase}" | json message | message =~ "{phrase}.*" [5m]))"#
         );
         if !rules.contains(&query) {
             failures.push(format!(

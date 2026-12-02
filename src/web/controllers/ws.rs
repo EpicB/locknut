@@ -15,7 +15,7 @@ use crate::web::startup::AppState;
 
 /// The subprotocol name a client offers beside its token, and the only value this server ever
 /// negotiates back (§2).
-pub const REALTIME_SUBPROTOCOL: &str = "rust-backend.realtime.v1";
+pub const REALTIME_SUBPROTOCOL: &str = "locknut.realtime.v1";
 
 /// Largest inbound frame and message the transport will assemble, in bytes.
 const MAX_TRANSPORT_FRAME_BYTES: usize = 2 * 16 * 1024;

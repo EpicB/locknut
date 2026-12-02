@@ -102,7 +102,7 @@
 //! There is no `#[ignore]` anywhere in this file and no condition under which a test here is
 //! skipped (CLAUDE rule 10).
 //!
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
 
 mod common;
 
@@ -112,13 +112,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chrono::Duration as ChronoDuration;
-use rust_backend::core::entities::user;
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::settings::config::Settings;
-use rust_backend::infrastructure::persistence::RepositoryFactory;
-use rust_backend::migrations::Migrator;
-use rust_backend::web::extensions::jwt;
-use rust_backend::web::startup;
+use locknut::core::entities::user;
+use locknut::core::enums::UserRole;
+use locknut::core::settings::config::Settings;
+use locknut::infrastructure::persistence::RepositoryFactory;
+use locknut::migrations::Migrator;
+use locknut::web::extensions::jwt;
+use locknut::web::startup;
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement,
@@ -270,7 +270,7 @@ async fn drop_stale_schemas(conn: &DatabaseConnection) {
 /// is a surviving socket-drain sender). Nothing here opens a socket, but the harness copies the
 /// shape rather than inventing a second one.
 ///
-/// [`AppState`]: rust_backend::web::startup::AppState
+/// [`AppState`]: locknut::web::startup::AppState
 struct TestApp {
     /// The admin connection, used for the schema DDL and shared with the application pool.
     conn: DatabaseConnection,

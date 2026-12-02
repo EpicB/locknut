@@ -52,7 +52,7 @@ impl ActiveModelBehavior for ActiveModel {}
 // on the wire (camelCase) spelling — the same macro production entities use, so this
 // exercises the real `RepositoryEntity` / `SoftDeletable` / `Creatable` / `Updatable`
 // generation rather than a hand-written stand-in.
-rust_backend::impl_repository_entity! {
+locknut::impl_repository_entity! {
     Entity,
     soft_delete: (Column::IsDeleted, Column::DeletedOn),
     created:     (Column::CreatedOn, Column::CreatedBy),

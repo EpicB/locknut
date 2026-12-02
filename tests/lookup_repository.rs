@@ -35,7 +35,7 @@
 //!
 //! Repositories are built with [`Repository::new`] over a [`DatabaseExecutor`] borrowing that
 //! transaction — the same constructor `UnitOfWork::repository` uses in production — never a
-//! [`RepositoryFactory`](rust_backend::infrastructure::persistence::RepositoryFactory), which owns a *different*,
+//! [`RepositoryFactory`](locknut::infrastructure::persistence::RepositoryFactory), which owns a *different*,
 //! pooled connection that would not see this transaction's schema and whose writes would
 //! escape the rollback (the reasoning in `tests/user_repository.rs`).
 //!
@@ -83,10 +83,10 @@ use sea_orm::{
 };
 use sea_orm_migration::MigratorTrait;
 
-use rust_backend::core::entities::lookup;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::{Q, Repository, RepositoryEntity};
-use rust_backend::migrations::Migrator;
+use locknut::core::entities::lookup;
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::{Q, Repository, RepositoryEntity};
+use locknut::migrations::Migrator;
 
 // === Fixture values ============================================================
 
@@ -524,7 +524,7 @@ struct LookupSummaryRow {
 ///
 /// One filter on one column and **nothing about `is_deleted`** — the retired row is excluded by
 /// `Repository::filtered_select`, which is the entire assertion of case 5 (CLAUDE rule 5, D16).
-/// Both orderings go through [`Q::order_asc`](rust_backend::infrastructure::persistence::QueryOptions::order_asc), which
+/// Both orderings go through [`Q::order_asc`](locknut::infrastructure::persistence::QueryOptions::order_asc), which
 /// takes a typed `Column` and no string at all: this entity declares no sort allowlist, so
 /// `order_by_key` would reject every key, and no client string reaches `ORDER BY` because no
 /// client string reaches this entity (CLAUDE rule 8, the entity's module doc).

@@ -87,8 +87,8 @@ use sea_orm::{DatabaseBackend, MockDatabase};
 use std::net::SocketAddr;
 use tower::ServiceExt;
 
-use rust_backend::core::settings::config::{RedisSettings, Settings};
-use rust_backend::web::startup;
+use locknut::core::settings::config::{RedisSettings, Settings};
+use locknut::web::startup;
 
 // === Fixture values ============================================================
 
@@ -160,7 +160,7 @@ fn test_source() -> SocketAddr {
 async fn a_router() -> (Router, Settings) {
     let settings = common::mock_settings();
     let connection = MockDatabase::new(DatabaseBackend::Postgres).into_connection();
-    let cache = rust_backend::utilities::redis::RedisHandle::connect(&RedisSettings {
+    let cache = locknut::utilities::redis::RedisHandle::connect(&RedisSettings {
         url: DEAD_CACHE_URL.to_owned(),
         connect_timeout_secs: 1,
     })

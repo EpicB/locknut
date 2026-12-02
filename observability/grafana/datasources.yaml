@@ -18,7 +18,7 @@ datasources:
       tracesToLogsV2:
         datasourceUid: loki
         customQuery: true
-        query: '{service_name="rust-backend"} |= "$${__span.tags.request_id}"'
+        query: '{service_name="locknut"} |= "$${__span.tags.request_id}"'
         spanStartTimeShift: -1m
         spanEndTimeShift: 1m
 

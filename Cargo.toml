@@ -1,5 +1,5 @@
 [package]
-name = "rust-backend"
+name = "locknut"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95.0"
@@ -185,7 +185,7 @@ lettre = { version = "0.11", default-features = false, features = [
 # export at ERROR, a full queue dropping spans at WARN) through `tracing`, with the emitting
 # package's name as the target (`opentelemetry_sdk`, `opentelemetry-otlp`, …). They reach
 # stdout through the global filter and never reach the export, whose allowlist names
-# `rust_backend` and `tower_http` only (§3.1). Adds itself alone: 338 → 339. Apache-2.0.
+# `locknut` and `tower_http` only (§3.1). Adds itself alone: 338 → 339. Apache-2.0.
 opentelemetry = { version = "0.31", default-features = false, features = [
     "trace",
     "internal-logs",
@@ -282,7 +282,7 @@ redis = { version = "1.4", features = ["tokio-comp", "connection-manager"] }
 # **The request body carries PII, and raising a third-party log level captures it**
 # (technical-spec §13 hazard 2, security.md §2 `[HARD]`). `reqwest` and `hyper` emit
 # request detail at DEBUG and TRACE. Today's default filter — `log_level =
-# "info,rust_backend=debug"` — holds third-party crates at INFO, so nothing leaks. An
+# "info,locknut=debug"` — holds third-party crates at INFO, so nothing leaks. An
 # operator who sets `RUST_LOG=debug`, or adds `reqwest=debug`/`hyper=debug` to
 # `log_level` during an incident, is turning on logging of the recipient's phone number
 # and the message body. That is a documented hazard, not a mechanism: nothing here

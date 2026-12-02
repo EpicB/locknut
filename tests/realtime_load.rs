@@ -195,20 +195,20 @@ use axum::http::header::SEC_WEBSOCKET_PROTOCOL;
 use chrono::Duration as ChronoDuration;
 use futures_util::StreamExt;
 use futures_util::future::join_all;
-use rust_backend::core::entities::user;
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::settings::config::Settings;
-use rust_backend::core::utilities::realtime::IRealtimePush;
-use rust_backend::infrastructure::persistence::{Q, Repository, RepositoryFactory};
-use rust_backend::migrations::Migrator;
-use rust_backend::utilities::realtime::fanout::PUSH_CHANNEL;
-use rust_backend::utilities::realtime::{
+use locknut::core::entities::user;
+use locknut::core::enums::UserRole;
+use locknut::core::settings::config::Settings;
+use locknut::core::utilities::realtime::IRealtimePush;
+use locknut::infrastructure::persistence::{Q, Repository, RepositoryFactory};
+use locknut::migrations::Migrator;
+use locknut::utilities::realtime::fanout::PUSH_CHANNEL;
+use locknut::utilities::realtime::{
     ConnectionHandle, ConnectionRegistry, RealtimeMessage, RedisFanout,
 };
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::web::controllers::ws::REALTIME_SUBPROTOCOL;
-use rust_backend::web::extensions::jwt;
-use rust_backend::web::startup;
+use locknut::utilities::redis::RedisHandle;
+use locknut::web::controllers::ws::REALTIME_SUBPROTOCOL;
+use locknut::web::extensions::jwt;
+use locknut::web::startup;
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement,

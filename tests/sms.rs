@@ -76,12 +76,12 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use locknut::core::PhoneNumber;
+use locknut::core::notifications::sms::ISmsSender;
+use locknut::core::settings::config::SmsSettings;
+use locknut::core::settings::error::AppError;
+use locknut::infrastructure::notifications::SmsClient;
 use reqwest::Url;
-use rust_backend::core::PhoneNumber;
-use rust_backend::core::notifications::sms::ISmsSender;
-use rust_backend::core::settings::config::SmsSettings;
-use rust_backend::core::settings::error::AppError;
-use rust_backend::infrastructure::notifications::SmsClient;
 use wiremock::matchers::{any, basic_auth, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 

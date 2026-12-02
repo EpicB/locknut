@@ -136,7 +136,7 @@ surface" answered rather than skipped: a handshake has no body, and this module'
 bound here. `src/web/startup.rs` states the same at the mounting, because that is where a reader
 counting surfaces will look.
 
-## `pub const REALTIME_SUBPROTOCOL: &str = "rust-backend.realtime.v1";`
+## `pub const REALTIME_SUBPROTOCOL: &str = "locknut.realtime.v1";`
 
 **Versioned, and the version is the point.** This name is the client contract's handle: it
 identifies the envelope in [`crate::utilities::realtime::message`], the close-code table beside it,

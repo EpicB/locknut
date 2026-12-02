@@ -1,7 +1,7 @@
 {
-  "uid": "rust-backend",
-  "title": "rust-backend",
-  "description": "The service's requests, from its access line in Loki, and the collector's own counters, from Prometheus. Provisioned from observability/grafana/rust-backend.json: edit the file, not this page. Observability-stack spec §7.",
+  "uid": "locknut",
+  "title": "locknut",
+  "description": "The service's requests, from its access line in Loki, and the collector's own counters, from Prometheus. Provisioned from observability/grafana/locknut.json: edit the file, not this page. Observability-stack spec §7.",
   "editable": false,
   "schemaVersion": 42,
   "time": {
@@ -38,7 +38,7 @@
             "uid": "loki"
           },
           "queryType": "range",
-          "expr": "sum by (span_route) (count_over_time({service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" [$__auto]))",
+          "expr": "sum by (span_route) (count_over_time({service_name=\"locknut\"} |= \"finished processing request\" | json | message = \"finished processing request\" [$__auto]))",
           "legendFormat": "{{span_route}}"
         }
       ]
@@ -74,7 +74,7 @@
             "uid": "loki"
           },
           "queryType": "range",
-          "expr": "(\n  sum by (span_route) (count_over_time({service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" | status >= 500 [$__auto]))\n  or\n  0 * sum by (span_route) (count_over_time({service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" [$__auto]))\n)\n/\nsum by (span_route) (count_over_time({service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" [$__auto]))",
+          "expr": "(\n  sum by (span_route) (count_over_time({service_name=\"locknut\"} |= \"finished processing request\" | json | message = \"finished processing request\" | status >= 500 [$__auto]))\n  or\n  0 * sum by (span_route) (count_over_time({service_name=\"locknut\"} |= \"finished processing request\" | json | message = \"finished processing request\" [$__auto]))\n)\n/\nsum by (span_route) (count_over_time({service_name=\"locknut\"} |= \"finished processing request\" | json | message = \"finished processing request\" [$__auto]))",
           "legendFormat": "{{span_route}}"
         }
       ]
@@ -108,7 +108,7 @@
             "uid": "loki"
           },
           "queryType": "range",
-          "expr": "sum by (span_route) (count_over_time({service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" | status >= 400 | status < 500 [$__auto]))",
+          "expr": "sum by (span_route) (count_over_time({service_name=\"locknut\"} |= \"finished processing request\" | json | message = \"finished processing request\" | status >= 400 | status < 500 [$__auto]))",
           "legendFormat": "{{span_route}}"
         }
       ]
@@ -142,7 +142,7 @@
             "uid": "loki"
           },
           "queryType": "range",
-          "expr": "quantile_over_time(0.95, {service_name=\"rust-backend\"} |= \"finished processing request\" | json | message = \"finished processing request\" | label_format latency_ms=`{{ trimSuffix \" ms\" .latency }}` | unwrap latency_ms [$__auto]) by (span_route)",
+          "expr": "quantile_over_time(0.95, {service_name=\"locknut\"} |= \"finished processing request\" | json | message = \"finished processing request\" | label_format latency_ms=`{{ trimSuffix \" ms\" .latency }}` | unwrap latency_ms [$__auto]) by (span_route)",
           "legendFormat": "{{span_route}}"
         }
       ]
@@ -176,7 +176,7 @@
             "uid": "loki"
           },
           "queryType": "range",
-          "expr": "sum by (level) (count_over_time({service_name=\"rust-backend\"} | json level [$__auto]))",
+          "expr": "sum by (level) (count_over_time({service_name=\"locknut\"} | json level [$__auto]))",
           "legendFormat": "{{level}}"
         }
       ]
@@ -204,7 +204,7 @@
             "uid": "loki"
           },
           "queryType": "range",
-          "expr": "{service_name=\"rust-backend\"}"
+          "expr": "{service_name=\"locknut\"}"
         }
       ]
     },

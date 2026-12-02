@@ -74,7 +74,7 @@ connect_timeout_secs = 5
 
 [observability]
 # RUST_LOG overrides this when set.
-log_level = "info,rust_backend=debug"
+log_level = "info,locknut=debug"
 log_format = "pretty"
 # The OTLP collector's base address, like http://otel-collector:4318. Empty is off.
 otlp_endpoint = ""
@@ -94,7 +94,7 @@ host = "localhost"
 port = 1025
 username = ""
 from_address = "no-reply@example.com"
-from_name = "rust-backend"
+from_name = "locknut"
 # none | starttls | tls. Plaintext is fine against a local dev relay.
 tls = "none"
 
@@ -159,8 +159,8 @@ max_bytes = 5242880
 # APP__AUTH__JWT_SECRET — see .env.example. Without it the process refuses to start.
 #
 # The `iss` and `aud` claims, set on every token and verified on the way back in.
-jwt_issuer = "rust-backend"
-jwt_audience = "rust-backend-spa"
+jwt_issuer = "locknut"
+jwt_audience = "locknut-spa"
 # Access token lifetime — short, so a leaked access token expires soon (security.md
 # §4). 15 minutes. Must stay below refresh_ttl_secs; startup checks this.
 access_ttl_secs = 900

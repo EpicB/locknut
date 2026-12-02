@@ -28,11 +28,11 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode, header};
 use axum::response::Response;
 use http_body_util::BodyExt;
-use rust_backend::core::services::general::rate_limit::{Endpoint, IRateLimiter};
-use rust_backend::core::settings::config::RedisSettings;
-use rust_backend::core::settings::error::AppError;
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::web::startup::{self, AppState};
+use locknut::core::services::general::rate_limit::{Endpoint, IRateLimiter};
+use locknut::core::settings::config::RedisSettings;
+use locknut::core::settings::error::AppError;
+use locknut::utilities::redis::RedisHandle;
+use locknut::web::startup::{self, AppState};
 use sea_orm::{DatabaseBackend, MockDatabase};
 use tower::ServiceExt;
 
@@ -166,7 +166,7 @@ async fn readiness_reports_503_when_the_cache_cannot_answer() {
     // boot), and `retries = 0` makes the readiness `ping` fail *fast*: nothing listens on
     // port 1, so the connect is refused immediately rather than hanging to the 2s ceiling.
     // 127.0.0.1:1 is a refused port, deliberately not a black-hole address that would stall.
-    state.cache = rust_backend::utilities::redis::RedisHandle::connect(&RedisSettings {
+    state.cache = locknut::utilities::redis::RedisHandle::connect(&RedisSettings {
         url: "redis://127.0.0.1:1".to_owned(),
         connect_timeout_secs: 1,
     })

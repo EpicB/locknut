@@ -44,7 +44,7 @@
 //!
 //! §19 rules `tempfile` out as a side effect of a test box, and `src/utilities/file_system/storage.rs`'s own
 //! `#[cfg(test)]` module already writes the house pattern down. Each test's root is
-//! `<temp>/rust-backend-uploads-<pid>-<n>/nested/uploads` — two levels below the base on purpose,
+//! `<temp>/locknut-uploads-<pid>-<n>/nested/uploads` — two levels below the base on purpose,
 //! so criterion 18's traversal target (`../../etc/passwd` from the root) lands inside this test's
 //! own base and can be asserted absent without making a claim about the machine's real `/etc`.
 //!
@@ -79,7 +79,7 @@
 //! **Criterion 24** — a failed write leaves no record — is `tests/upload_service.rs`'s (box 14):
 //! a 500 with a dangling row and a 500 without one are the same response.
 //!
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
 //! [`OnceLock`]: std::sync::OnceLock
 
 mod common;
@@ -105,15 +105,15 @@ use serde_json::Value;
 use tower::ServiceExt;
 use tracing::Level;
 
-use rust_backend::core::entities::{upload, user};
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::settings::config::RedisSettings;
-use rust_backend::core::upload_filename::UploadFilename;
-use rust_backend::infrastructure::persistence::Q;
-use rust_backend::migrations::Migrator;
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::web::extensions::jwt;
-use rust_backend::web::startup::{self, AppState};
+use locknut::core::entities::{upload, user};
+use locknut::core::enums::UserRole;
+use locknut::core::settings::config::RedisSettings;
+use locknut::core::upload_filename::UploadFilename;
+use locknut::infrastructure::persistence::Q;
+use locknut::migrations::Migrator;
+use locknut::utilities::redis::RedisHandle;
+use locknut::web::extensions::jwt;
+use locknut::web::startup::{self, AppState};
 
 // === Fixture values ============================================================
 
@@ -333,7 +333,7 @@ impl TestApp {
         let _ = captured_logs();
 
         let base = std::env::temp_dir().join(format!(
-            "rust-backend-uploads-{}-{}",
+            "locknut-uploads-{}-{}",
             std::process::id(),
             COUNTER.fetch_add(1, Ordering::Relaxed)
         ));

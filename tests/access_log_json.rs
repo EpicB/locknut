@@ -14,7 +14,7 @@ mod common;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use rust_backend::web::startup;
+use locknut::web::startup;
 use sea_orm::{DatabaseBackend, MockDatabase};
 use serde_json::Value;
 use tower::ServiceExt;

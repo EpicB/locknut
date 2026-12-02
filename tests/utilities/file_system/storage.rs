@@ -3,10 +3,7 @@ use super::*;
 /// A unique path under the system temp root, keyed by process id and a per-test suffix
 /// so parallel test binaries and sibling tests never collide on the same directory.
 fn temp_target(suffix: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!(
-        "rust-backend-upload-{}-{suffix}",
-        std::process::id()
-    ))
+    std::env::temp_dir().join(format!("locknut-upload-{}-{suffix}", std::process::id()))
 }
 
 fn settings_for(path: &Path) -> UploadSettings {

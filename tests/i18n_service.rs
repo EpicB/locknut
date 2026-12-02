@@ -64,14 +64,14 @@ use sea_orm::{
 use sea_orm_migration::MigratorTrait;
 use tracing::Level;
 
-use rust_backend::core::LanguageCode;
-use rust_backend::core::entities::{language, resource_key, resource_value};
-use rust_backend::core::services::general::localization::ILocalizationService;
-use rust_backend::core::settings::config::RedisSettings;
-use rust_backend::infrastructure::persistence::RepositoryFactory;
-use rust_backend::migrations::Migrator;
-use rust_backend::services::general::localization::LocalizationService;
-use rust_backend::utilities::redis::RedisHandle;
+use locknut::core::LanguageCode;
+use locknut::core::entities::{language, resource_key, resource_value};
+use locknut::core::services::general::localization::ILocalizationService;
+use locknut::core::settings::config::RedisSettings;
+use locknut::infrastructure::persistence::RepositoryFactory;
+use locknut::migrations::Migrator;
+use locknut::services::general::localization::LocalizationService;
+use locknut::utilities::redis::RedisHandle;
 
 // === Fixture values ============================================================
 

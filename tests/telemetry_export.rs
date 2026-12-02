@@ -1,7 +1,7 @@
 //! Trace export, proven against the real binary (spec `2026-09-24-observability-stack`,
 //! technical-spec §13 rows 1–8).
 //!
-//! Rows 1–7 spawn `rust-backend` the way `tests/cold_start.rs` does, under D82's rules for a
+//! Rows 1–7 spawn `locknut` the way `tests/cold_start.rs` does, under D82's rules for a
 //! spawned server:
 //! - `env_clear()` and an explicit environment;
 //! - a working directory under `CARGO_TARGET_TMPDIR` that holds copies of the two committed
@@ -47,12 +47,12 @@ use tokio::runtime::Runtime;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
-use rust_backend::migrations::Migrator;
+use locknut::migrations::Migrator;
 
 // === Constants ================================================================
 
 /// The binary under test: the one `cargo test` built.
-const BINARY: &str = env!("CARGO_BIN_EXE_rust-backend");
+const BINARY: &str = env!("CARGO_BIN_EXE_locknut");
 
 /// The two committed layers, copied into each working directory.
 const COMMITTED_DEFAULTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/config/default.toml");

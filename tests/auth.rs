@@ -42,7 +42,7 @@
 //!   limiter can never be what refuses a request a test expects to land.
 //!
 //! [`ConnectOptions::set_schema_search_path`]: sea_orm::ConnectOptions::set_schema_search_path
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
 
 mod common;
 
@@ -59,16 +59,16 @@ use axum::http::{Request, StatusCode, header};
 use axum::routing::get;
 use chrono::{DateTime, Duration, Utc};
 use http_body_util::BodyExt;
-use rust_backend::core::entities::{refresh_token, user};
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::settings::config::Settings;
-use rust_backend::core::settings::error::AppError;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::Q;
-use rust_backend::migrations::Migrator;
-use rust_backend::web::extensions::{jwt, refresh_token as refresh};
-use rust_backend::web::middlewares::current_user::CurrentUser;
-use rust_backend::web::startup::{self, AppState};
+use locknut::core::entities::{refresh_token, user};
+use locknut::core::enums::UserRole;
+use locknut::core::settings::config::Settings;
+use locknut::core::settings::error::AppError;
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::Q;
+use locknut::migrations::Migrator;
+use locknut::web::extensions::{jwt, refresh_token as refresh};
+use locknut::web::middlewares::current_user::CurrentUser;
+use locknut::web::startup::{self, AppState};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
     ColumnTrait, ConnectOptions, ConnectionTrait, Database, DatabaseBackend, DatabaseConnection,

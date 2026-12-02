@@ -56,7 +56,7 @@
 //! statement because Postgres re-evaluates the loser's `WHERE` against the newly committed row
 //! (EPQ), in which `next_attempt_at` is the winner's lease and no longer `<= now` (§5, D25).
 //!
-//! [`Migrator`]: rust_backend::migrations::Migrator
+//! [`Migrator`]: locknut::migrations::Migrator
 //! [`Barrier`]: tokio::sync::Barrier
 
 mod common;
@@ -73,14 +73,12 @@ use sea_orm::{
 use sea_orm_migration::MigratorTrait;
 use tokio::sync::Barrier;
 
-use rust_backend::core::entities::{outbox_message, user};
-use rust_backend::core::enums::{OutboxKind, UserRole};
-use rust_backend::core::settings::error::AppError;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::{
-    Q, Repository, RepositoryEntity, RepositoryFactory,
-};
-use rust_backend::migrations::Migrator;
+use locknut::core::entities::{outbox_message, user};
+use locknut::core::enums::{OutboxKind, UserRole};
+use locknut::core::settings::error::AppError;
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::{Q, Repository, RepositoryEntity, RepositoryFactory};
+use locknut::migrations::Migrator;
 
 // === Fixture instants ==========================================================
 

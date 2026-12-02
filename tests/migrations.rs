@@ -31,7 +31,7 @@
 
 mod common;
 
-use rust_backend::migrations::Migrator;
+use locknut::migrations::Migrator;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, Statement, Value};
 use sea_orm_migration::{Migration, MigratorTrait};
 
@@ -321,14 +321,14 @@ fn a_failing_migrate_command_exits_non_zero() {
     // The URL points at port 1 with nothing listening, so the connection is refused
     // immediately — no long wait — and the two-character password keeps the literal under
     // the secret-scan hook's three-character threshold.
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_rust-backend"))
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_locknut"))
         .args(["migrate", "status"])
         // `load` reads `config/default.toml` relative to the working directory.
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .env("APP__DATABASE__URL", "postgres://app:ap@127.0.0.1:1/nope")
         .env("APP__DATABASE__CONNECT_TIMEOUT_SECS", "1")
         .output()
-        .expect("the rust-backend binary runs");
+        .expect("the locknut binary runs");
 
     assert!(
         !output.status.success(),

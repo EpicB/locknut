@@ -47,10 +47,10 @@ use sea_orm::{
 };
 use sea_orm_migration::MigratorTrait;
 
-use rust_backend::core::entities::resource_key;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::{Q, Repository, RepositoryEntity};
-use rust_backend::migrations::Migrator;
+use locknut::core::entities::resource_key;
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::{Q, Repository, RepositoryEntity};
+use locknut::migrations::Migrator;
 
 // === Fixture values ============================================================
 

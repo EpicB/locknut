@@ -16,7 +16,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::response::Response;
-use rust_backend::web::startup::{self, AppState};
+use locknut::web::startup::{self, AppState};
 use sea_orm::{DatabaseBackend, MockDatabase};
 use tower::ServiceExt;
 use tracing::Level;

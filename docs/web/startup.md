@@ -879,7 +879,7 @@ construction rather than by a flag (`tests/realtime.rs`'s token sweep stays its 
   the fallback — [`UNMATCHED_ROUTE`].
 
 One difference from `DefaultMakeSpan` is not in the rendering: the span's target is this
-module, not `tower_http::trace::make_span`, so a `RUST_LOG` directive for `rust_backend`
+module, not `tower_http::trace::make_span`, so a `RUST_LOG` directive for `locknut`
 governs it and one for `tower_http` now governs only the response and failure events.
 
 ## `fn panicked(_payload: Box<dyn Any + Send + 'static>) -> Response`

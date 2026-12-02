@@ -21,8 +21,8 @@ fn authenticate_token(
 
 const SECRET: &[u8] = b"an-hs256-signing-key-32-bytes-ok";
 const OTHER_SECRET: &[u8] = b"a-different-key-also-32-bytes-ok!";
-const ISSUER: &str = "rust-backend";
-const AUDIENCE: &str = "rust-backend-spa";
+const ISSUER: &str = "locknut";
+const AUDIENCE: &str = "locknut-spa";
 const USER_ID: i64 = 42;
 
 fn valid_ttl() -> Duration {

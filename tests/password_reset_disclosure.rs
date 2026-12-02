@@ -66,9 +66,9 @@ use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use http_body_util::BodyExt;
-use rust_backend::core::settings::config::Settings;
-use rust_backend::migrations::Migrator;
-use rust_backend::web::startup;
+use locknut::core::settings::config::Settings;
+use locknut::migrations::Migrator;
+use locknut::web::startup;
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement,
 };

@@ -60,7 +60,7 @@
 //! a red suite (testing.md).
 //!
 //! [`ConnectOptions::set_schema_search_path`]: sea_orm::ConnectOptions::set_schema_search_path
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
 
 mod common;
 
@@ -83,13 +83,13 @@ use sea_orm_migration::MigratorTrait;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use rust_backend::core::entities::{lookup, user};
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::lookup_type::LookupType;
-use rust_backend::infrastructure::persistence::Q;
-use rust_backend::migrations::Migrator;
-use rust_backend::web::extensions::jwt;
-use rust_backend::web::startup::{self, AppState};
+use locknut::core::entities::{lookup, user};
+use locknut::core::enums::UserRole;
+use locknut::core::lookup_type::LookupType;
+use locknut::infrastructure::persistence::Q;
+use locknut::migrations::Migrator;
+use locknut::web::extensions::jwt;
+use locknut::web::startup::{self, AppState};
 
 // === Fixture values ============================================================
 

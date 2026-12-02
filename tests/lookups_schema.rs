@@ -77,7 +77,7 @@ use sea_orm::{
 };
 use sea_orm_migration::MigratorTrait;
 
-use rust_backend::migrations::Migrator;
+use locknut::migrations::Migrator;
 
 // === Harness ===================================================================
 

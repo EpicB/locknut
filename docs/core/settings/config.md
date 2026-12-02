@@ -1642,7 +1642,7 @@ it and it deserializes empty; every other auth field comes from the toml.
 Supplied here for the same reason the database url is: environment-only, so
 `validate` cannot pass until it is present.
 
-### `const CHILD_MARKER: &str = "RUST_BACKEND_CONFIG_TEST_CHILD";`
+### `const CHILD_MARKER: &str = "LOCKNUT_CONFIG_TEST_CHILD";`
 
 --- `Settings::load()`, which reads the process environment ------------------
 

@@ -61,7 +61,7 @@ fn valid_settings() -> Settings {
             username: String::new(),
             password: "smtp-pw".to_owned(),
             from_address: "no-reply@example.com".to_owned(),
-            from_name: "rust-backend".to_owned(),
+            from_name: "locknut".to_owned(),
             tls: SmtpTls::None,
         },
         sms: SmsSettings {
@@ -78,8 +78,8 @@ fn valid_settings() -> Settings {
         },
         auth: AuthSettings {
             jwt_secret: SECRET_JWT_SIGNING_KEY.to_owned(),
-            jwt_issuer: "rust-backend".to_owned(),
-            jwt_audience: "rust-backend-spa".to_owned(),
+            jwt_issuer: "locknut".to_owned(),
+            jwt_audience: "locknut-spa".to_owned(),
             access_ttl_secs: 900,
             refresh_ttl_secs: 2_592_000,
             argon2_memory_kib: 19_456,
@@ -1903,8 +1903,8 @@ fn a_complete_configuration_deserializes_with_every_field_intact() {
             max_bytes = 5242880
 
             [auth]
-            jwt_issuer = "rust-backend"
-            jwt_audience = "rust-backend-spa"
+            jwt_issuer = "locknut"
+            jwt_audience = "locknut-spa"
             access_ttl_secs = 900
             refresh_ttl_secs = 2592000
             argon2_memory_kib = 19456
@@ -1999,8 +1999,8 @@ fn a_complete_configuration_deserializes_with_every_field_intact() {
     assert_eq!(settings.sms.timeout_secs, 10);
     assert!(settings.sms.auth_token.is_empty());
     assert!(settings.auth.jwt_secret.is_empty());
-    assert_eq!(settings.auth.jwt_issuer, "rust-backend");
-    assert_eq!(settings.auth.jwt_audience, "rust-backend-spa");
+    assert_eq!(settings.auth.jwt_issuer, "locknut");
+    assert_eq!(settings.auth.jwt_audience, "locknut-spa");
     assert_eq!(settings.auth.access_ttl_secs, 900);
     assert_eq!(settings.auth.refresh_ttl_secs, 2_592_000);
     assert_eq!(settings.auth.argon2_memory_kib, 19_456);
@@ -2043,7 +2043,7 @@ fn a_complete_configuration_deserializes_with_every_field_intact() {
 }
 
 /// Set by [`rerun_in_child`] in the process it spawns.
-const CHILD_MARKER: &str = "RUST_BACKEND_CONFIG_TEST_CHILD";
+const CHILD_MARKER: &str = "LOCKNUT_CONFIG_TEST_CHILD";
 
 /// Path of this module inside the test binary, needed to name a test exactly.
 const MODULE_PATH: &str = "core::settings::config::tests::";

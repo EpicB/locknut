@@ -1,16 +1,76 @@
-# rust-backend
+<p align="center">
+  <img src="assets/social-preview.png" width="100%"
+       alt="Locknut: everything a Rust backend needs. Auth, roles, realtime, i18n, email, uploads and observability, built, tested and documented.">
+</p>
 
-HTTP API backend for a single-page web application. Rust, axum, Postgres. API only —
-the SPA deploys separately.
+<p align="center">
+  <img alt="Rust 1.95" src="https://img.shields.io/badge/Rust-1.95-F97316?logo=rust&logoColor=white">
+  <img alt="axum 0.8" src="https://img.shields.io/badge/axum-0.8-292524">
+  <img alt="SeaORM 2.0" src="https://img.shields.io/badge/SeaORM-2.0-292524">
+  <img alt="PostgreSQL 18" src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white">
+  <img alt="Redis" src="https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white">
+  <img alt="1,700+ tests" src="https://img.shields.io/badge/tests-1%2C700%2B-2EA043">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-F97316"></a>
+</p>
 
-The layering is a deliberate port of the .NET solution in [HappyCompany/](HappyCompany/):
-generic repository, unit of work, interface-per-service. Rebuilt on Rust idioms, and
-where the port diverges on purpose, [decisions.md](.agent-os/product/decisions.md) says
-why.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#whats-inside">What's inside</a> ·
+  <a href="#what-works-today">API</a> ·
+  <a href="#layout">Architecture</a> ·
+  <a href="#deploying">Deploying</a>
+</p>
 
-> **The product domain is not named yet** (decision D8). The infrastructure — identity,
-> authorization, localization, reference data, realtime push, notifications — is
-> settled and is what gets built first.
+**Everything a Rust backend needs, before its first feature.** Locknut is a
+production-shaped HTTP API you clone instead of starting from an empty `main.rs`. Identity,
+authorization, localization, reference data, uploads, realtime push, outbound email and the
+observability to run them are built, tested against real Postgres and Redis, and documented
+down to why each decision was made.
+
+The name comes from the locknut, a nut made not to shake loose under vibration. The aim here is
+the same: secure by default, and steady under load.
+
+No product domain is baked in: yours goes on top. API only; the web or mobile client deploys
+separately.
+
+## What's inside
+
+- 🔐 **Authentication.** Register, log in, refresh, log out, reset a forgotten password.
+  Argon2id on a blocking pool; HS256 JWTs checked for signature, expiry, issuer *and*
+  audience; single-use refresh tokens stored only as digests; a reset revokes every token
+  issued before it.
+- 🛡️ **Authorization.** Deny-by-default routing: a route needs a token unless it is mounted on
+  the public tree. The admin guard reads the role from the account row, so a promotion takes
+  effect without reissuing tokens.
+- ⚡ **Realtime.** WebSockets authenticated before the upgrade and bound to one account, fanned
+  out to every replica over Redis, with a published contract for the envelope, heartbeat,
+  close codes and limits. Load-tested at 10,000 concurrent connections on one instance.
+- ✉️ **Email and background work.** A worker beside the server delivers notices from a
+  transactional outbox (at least once: a duplicate is possible, a loss is not) and sweeps
+  expired rows.
+- 🌍 **Localization and reference data.** Languages, string catalogues and lookup lists live in
+  Postgres, are served through a Redis read-through cache that degrades open, and are
+  invalidated on every admin write.
+- 📁 **Uploads.** The type is read from the file's own leading bytes, never the client's
+  say-so; storage names are server-generated; size is capped.
+- 🧱 **Data layer.** SeaORM behind a generic `Repository<E>` and a transaction-backed unit of
+  work. Soft-delete filtering on every read and audit stamping on every write happen without
+  anyone remembering to, and client sort keys go through an allowlist.
+- 🚦 **Hardening.** Redis-backed rate limiting that escalates on repeated failures, body
+  limits, request timeouts, request ids, and configuration that refuses to boot when it is
+  wrong.
+- 🔭 **Observability.** `tracing` with OpenTelemetry export, plus a local Tempo · Loki ·
+  Prometheus · Grafana stack behind a Compose profile, with a dashboard and alert rules.
+- 📖 **Documentation.** An OpenAPI document generated from the handlers, served at
+  `/openapi.json` and `/docs`, and a design note in [docs/](docs/) for every source file, at
+  the same path.
+- 🧪 **Tests.** More than 1,700, and the integration suite drives the real router against real
+  Postgres and Redis.
+- 🐳 **Operations.** A non-root Docker image, Compose for local services, a `migrate` /
+  `grant-admin` CLI, graceful shutdown, and a deploy runbook for migrations, rollbacks and
+  secret rotation.
+
+The full inventory, including what is deliberately **not** built yet, follows.
 
 ## What works today
 
@@ -366,10 +426,10 @@ beside a fixed name that marks the offer as this application's:
 
 ```js
 const socket = new WebSocket("wss://api.example.com/ws", [
-  "rust-backend.realtime.v1",  // the fixed protocol name
+  "locknut.realtime.v1",  // the fixed protocol name
   accessToken,                 // the access token, verified before the handshake completes
 ]);
-// → 101, and socket.protocol === "rust-backend.realtime.v1" — the server negotiates the
+// → 101, and socket.protocol === "locknut.realtime.v1" — the server negotiates the
 //   fixed name back and never the token, so a credential cannot end up in a response header.
 ```
 
@@ -388,7 +448,7 @@ conforming client to fail on its own.
 clients and this repository's own tests connect. A request that sends that header has chosen
 its carrier, so a malformed one is refused rather than falling through to the subprotocol
 offer. Negotiation, though, is a property of what the client **offered** and not of the carrier
-it authenticated with: the response names `rust-backend.realtime.v1` if the client offered that
+it authenticated with: the response names `locknut.realtime.v1` if the client offered that
 name and carries no `sec-websocket-protocol` header if it offered nothing — so a bearer client
 that offers nothing, like the first request below, negotiates nothing, and a bearer client that
 also offers the name gets the name back.
@@ -404,8 +464,8 @@ curl -isN localhost:8080/ws \
 curl -isN localhost:8080/ws \
   -H 'connection: upgrade' -H 'upgrade: websocket' -H 'sec-websocket-version: 13' \
   -H 'sec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==' \
-  -H "sec-websocket-protocol: rust-backend.realtime.v1, <accessToken>"
-# → 101 with `sec-websocket-protocol: rust-backend.realtime.v1` — the name, never the token
+  -H "sec-websocket-protocol: locknut.realtime.v1, <accessToken>"
+# → 101 with `sec-websocket-protocol: locknut.realtime.v1` — the name, never the token
 ```
 
 **`/ws?access_token=…` is refused, and it is the one carrier that will stay refused.** The
@@ -417,7 +477,7 @@ access log as well.
 
 | Answer | Body | When |
 |---|---|---|
-| `401` | `{"error":{"code":"UNAUTHENTICATED","message":"unauthenticated"}}` | no token in either carrier; a subprotocol offer that does not contain `rust-backend.realtime.v1`, **however good the token beside it** — including an offer of some other version; an offer of the name alone; a token that is expired, signed with the wrong key, carrying the wrong issuer or audience, or structurally malformed; or a valid token whose account does not exist or has been soft-deleted; or a token issued before the account's latest password reset |
+| `401` | `{"error":{"code":"UNAUTHENTICATED","message":"unauthenticated"}}` | no token in either carrier; a subprotocol offer that does not contain `locknut.realtime.v1`, **however good the token beside it** — including an offer of some other version; an offer of the name alone; a token that is expired, signed with the wrong key, carrying the wrong issuer or audience, or structurally malformed; or a valid token whose account does not exist or has been soft-deleted; or a token issued before the account's latest password reset |
 | `429` | `{"error":{"code":"RATE_LIMITED","message":"rate limited"}}` | the account already holds `realtime.max_connections_per_user` connections **on this instance** |
 | `400` | axum's | a plain `GET /ws` with no upgrade headers — it says the request was not a handshake, which is true of authenticated and unauthenticated requests alike |
 | `405` | — | any other method. `/ws` is a `GET`-only surface mounted on its own, so a `POST` to it is a method-router `405` rather than the `413` every body-accepting surface answers with |
@@ -521,8 +581,7 @@ from the first `4002` to the full population being open again. `CAPACITY RUN · 
 no findings, 21 m 24 s, and not one of the 20,000 handshakes was refused at any status.
 Delivery p99 over the two steady-push windows was **2.20 ms** for a push originating on
 the connection's own instance and **0.67 ms** for one that crossed instances, over 95,864
-frames. The report is `.agent-os/handoffs/2026-09-22-test-agent-realtime-load-run.md`;
-"Running the realtime load test" below is how to produce another.
+frames. "Running the realtime load test" below is how to produce another.
 
 The machine it came off, because a number without its rig is not a result:
 
@@ -922,12 +981,12 @@ at all.
 jq -c 'select(.span.request_id == "89e0fa627db3dab0be0d3c41234d4edb")' app.log
 ```
 
-In development's `pretty` format the fields are on the `in rust_backend::web::startup::request with …`
+In development's `pretty` format the fields are on the `in locknut::web::startup::request with …`
 line printed under each event, so `grep -B2 <id>` shows each line with the event it belongs to.
 
-**Keep `rust_backend` at `info` or more verbose in `RUST_LOG`.** The span belongs to the
-`rust_backend::web::startup` target, not to `tower_http`, so
-`RUST_LOG=info,rust_backend=warn` still writes every access-log line and strips `request_id`
+**Keep `locknut` at `info` or more verbose in `RUST_LOG`.** The span belongs to the
+`locknut::web::startup` target, not to `tower_http`, so
+`RUST_LOG=info,locknut=warn` still writes every access-log line and strips `request_id`
 and `route` from all of them. A `tower_http` directive governs only the
 `finished processing request` and `response failed` events.
 
@@ -1070,13 +1129,13 @@ under [Configuration](#configuration).
 `version`, `request_id`, `route`; `uri` is the raw path and query, as on every stdout line), plus what the tracing bridge adds on its own: code location,
 thread, `busy_ns` and `idle_ns`. Its events are the INFO-and-above lines the service and
 tower-http wrote inside that request, with their fields, such as the access line with `status`
-and `latency`. Its resource is `service.name` (`rust-backend`), `service.version` and
+and `latency`. Its resource is `service.name` (`locknut`), `service.version` and
 `deployment.environment.name`. There are no database, cache or mail child spans, and the worker
 has no traces. One span keeps at most 128 events.
 
 **What never leaves:** request headers (none are recorded), bodies, ORM statements and their
 parameters, transport detail, and the export's own diagnostics. The export's filter is an
-allowlist, INFO and above from `rust_backend` and `tower_http`, so no `RUST_LOG` setting widens
+allowlist, INFO and above from `locknut` and `tower_http`, so no `RUST_LOG` setting widens
 it. The global filter still applies first, so a trace never carries more than stdout. The
 walkthrough read a registration's trace attribute by attribute: no password, token or header.
 
@@ -1114,7 +1173,7 @@ If a link breaks after a Grafana upgrade, these are the queries it runs:
 
 ```text
 { span.request_id = "<request id>" }                    Tempo, TraceQL
-{service_name="rust-backend"} |= "<request id>"         Loki, LogQL
+{service_name="locknut"} |= "<request id>"         Loki, LogQL
 ```
 
 **A long WebSocket's trace is searchable only over a time range that includes its close.** The
@@ -1124,7 +1183,7 @@ The lines are in Loki as they were written.
 
 ### The dashboard
 
-`rust-backend`, provisioned read-only from `observability/grafana/rust-backend.json`. Edits in
+`locknut`, provisioned read-only from `observability/grafana/locknut.json`. Edits in
 the UI cannot be saved, because the file is the source. Every Loki panel selects the access line
 by its `message` and parses it as JSON, so the span's route is `span_route`.
 
@@ -1149,7 +1208,7 @@ shipping. It misses the third, because it reads 1 while Loki refuses writes (see
 ### Alerts
 
 Three rules, provisioned from `observability/grafana/alert-rules.yaml` into Grafana's folder
-`rust-backend`. Each counts a line the service writes only when something is wrong. All three
+`locknut`. Each counts a line the service writes only when something is wrong. All three
 were seen to load and fire on 2026-11-25: Linux, Docker Engine 29.4, Compose 5.1.
 
 | Rule | Counts lines whose message begins | Means |
@@ -1184,9 +1243,9 @@ were seen to load and fire on 2026-11-25: Linux, Docker Engine 29.4, Compose 5.1
 | Prometheus | 15 days or 2 GiB, whichever comes first (configured as `2GB`, which Prometheus reads as GiB) | the collector's counters only |
 
 Disk is not sized, because there is no traffic figure yet. The four data volumes to watch are
-`rust-backend_loki-data`, `rust-backend_tempo-data`, `rust-backend_prometheus-data` and
-`rust-backend_grafana-data` (about 100 MB from the first start on, most of it the two plugins).
-`rust-backend_otel-collector-data` holds only the collector's read offsets.
+`locknut_loki-data`, `locknut_tempo-data`, `locknut_prometheus-data` and
+`locknut_grafana-data` (about 100 MB from the first start on, most of it the two plugins).
+`locknut_otel-collector-data` holds only the collector's read offsets.
 `docker system df -v` prints each volume's size.
 
 **Loki refuses every write while the disk under its volume is more than 90% full**, and accepts
@@ -1194,12 +1253,12 @@ writes again by itself once usage is back under 90%. Meanwhile no line reaches L
 dashboard's Loki panels and the [alert rules](#alerts) go quiet. A line still refused when the
 collector's retries give up, about 5 minutes on, is dropped, so no rule ever counts it. A refusal
 shows as Pipeline's `log records failed to send`, and as `throttling writes` in Loki's own log,
-which is not shipped: read it with `docker logs rust-backend-loki-1`.
+which is not shipped: read it with `docker logs locknut-loki-1`.
 
 ### Grafana's admin password
 
 The user is `admin`. **`GRAFANA_ADMIN_PASSWORD` sets the password only when Grafana creates its
-admin, on an empty `rust-backend_grafana-data`.** After that, changing the variable and
+admin, on an empty `locknut_grafana-data`.** After that, changing the variable and
 recreating the container changes nothing: the walkthrough did exactly that, and the old password
 still logged in. To change it, reset it inside the running container, reading the new value from
 standard input so it is not in your shell history or the process list:
@@ -1524,7 +1583,7 @@ database.connect_timeout_secs=5 · database.min_connections=1 · redis.connect_t
 ```
 
 **Image numbers**, measured by hand on the same machine and day, are not the test's. The image was
-`rust-backend` built at `d0b225d`. It ran three times on the compose network, each time against a
+`locknut` built at `d0b225d`. It ran three times on the compose network, each time against a
 fresh database, with `--tmpfs /app/uploads:uid=10001` because the image has no writable
 `/app/uploads` ([First deploy](#first-deploy)):
 
@@ -1536,11 +1595,11 @@ fresh database, with `--tmpfs /app/uploads:uid=10001` because the image has no w
 
 **Sizes, in bytes:**
 
-- The binary: 17347816, from `stat -c %s target/release/rust-backend`. The release profile's
+- The binary: 17347816, from `stat -c %s target/release/locknut`. The release profile's
   `strip = "symbols"` already strips this host build. The image's copy, 15033120 bytes, comes
   from a separate build in the Debian builder, so each figure compares only with later figures
   of its own kind (D84).
-- The image: 99152029, from `docker image inspect rust-backend --format '{{.Size}}'`.
+- The image: 99152029, from `docker image inspect locknut --format '{{.Size}}'`.
 
 The measurement is
 `the_real_binary_migrates_boots_serves_and_exits_cleanly_under_the_production_layering` in
@@ -1579,16 +1638,16 @@ stores. Add the platform's own time on top of it.
 
 ### First deploy
 
-Here is the checklist from `.agent-os/standards/security.md` §12, answered for this tree:
+Here is the pre-deploy security checklist, answered for this tree:
 
-- **`cargo audit` and `cargo deny check` must be clean.** CI runs both on every push to `main`
-  and every pull request, and both block. Deploy only a commit whose CI run is green.
+- **`cargo audit` and `cargo deny check` must be clean.** Run both before every deploy, and
+  deploy only a commit where both pass.
 - **No secret in the image, a layer or a build argument.** The Dockerfile takes no build
   argument. It copies the binary and `config/`, and `config/` holds no secret. Secrets arrive as
-  environment variables at start. `docker history rust-backend` lists every layer, if you want
+  environment variables at start. `docker history locknut` lists every layer, if you want
   to look.
 - **The container runs as a non-root user.** It runs as user `app`, uid 10001:
-  `docker image inspect rust-backend --format '{{.Config.User}}'` prints `app`.
+  `docker image inspect locknut --format '{{.Config.User}}'` prints `app`.
 - **CORS origins are set, not `*`.** The committed production list is empty, so no browser
   origin is allowed until `APP__CORS__ALLOWED_ORIGINS` names the SPA's origins,
   comma-separated. A `*` is refused at startup.
@@ -1658,12 +1717,8 @@ cargo test
 cargo test --test health      # one integration file
 ```
 
-CI runs the same four plus `cargo deny check` and `cargo audit`. Install the local git
-hook to fail fast instead of finding out from GitHub:
-
-```bash
-ln -sf ../../.claude/hooks/pre-commit.sh .git/hooks/pre-commit
-```
+Before a release, add `cargo deny check` (licences, bans, sources) and `cargo audit`
+(advisories).
 
 ## Configuration
 
@@ -1847,8 +1902,9 @@ block are unchanged, and `RUST_LOG`, when set, still replaces `log_level`.
 
 ## Layout
 
-The folders under `src/` take the names of the `HappyCompany/` reference solution's projects and
-their sub-folders (D97).
+The folders under `src/` follow the project layout of a .NET clean-architecture solution, and the
+patterns came with it: a generic repository, a unit of work, a trait per service. They are rebuilt
+on Rust idioms rather than transliterated.
 
 ```
 src/
@@ -1908,24 +1964,30 @@ observability/       the local observability stack: compose.yaml (collector, Tem
 scripts/ci.sh        the definition of done, runnable
 ```
 
-## Working on this
+## Contributing
 
-Read [.agent-os/product/](.agent-os/product/) first — mission, roadmap, tech stack,
-decisions. Then [.agent-os/standards/](.agent-os/standards/), which are binding.
+Issues and pull requests are welcome. Before opening one, run the checks the project holds
+itself to. The integration tests need Postgres and Redis, so start them first:
 
-Non-trivial features start with a spec folder under
-[.agent-os/specs/](.agent-os/specs/); see its README for the convention. Commits
-reference the spec.
+```bash
+docker compose up -d
+./scripts/ci.sh
+```
 
-[CLAUDE.md](CLAUDE.md) carries the hard rules and the agent delegation table.
-[.claude/hooks/](.claude/hooks/) enforces the ones that can be enforced mechanically —
-destructive commands, `.env` in a commit, force-push to main, secrets in a diff.
+Conventions worth knowing first:
 
-## Reference material
+- **No `.unwrap()`, `.expect()` or `panic!` on a path a request can reach.** Errors are
+  `AppError` values, rendered as one JSON envelope.
+- **Data access goes through `Repository<E>`**, so soft-delete filtering and audit stamping
+  cannot be skipped.
+- **Every source file has a design note** in [docs/](docs/) and its unit tests in
+  [tests/](tests/), both at the same path. A change in behaviour updates both.
+- **Every DTO is `#[serde(rename_all = "camelCase")]`**: snake case in Rust, camel case on
+  the wire.
 
-[HappyCompany/](HappyCompany/) is a read-only .NET reference. Never edit it, never
-build it, never add it to the Cargo workspace. Its domain is not this project's domain.
+References such as (D28) point at entries in the project's architecture decision log, which
+is kept outside this repository.
 
-Its three per-environment `appsettings.*.json` files carry local credentials, so they
-are gitignored rather than scrubbed — the tree stays unedited on disk, the credentials
-stay out of history. A fresh clone will not have them; nothing here needs them.
+## License
+
+[MIT](LICENSE).

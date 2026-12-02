@@ -63,7 +63,7 @@
 //!
 //! [`ConnectOptions::set_schema_search_path`]: sea_orm::ConnectOptions::set_schema_search_path
 //! [`Migrator::up`]: sea_orm_migration::MigratorTrait::up
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
 
 mod common;
 
@@ -86,16 +86,16 @@ use sea_orm_migration::MigratorTrait;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use rust_backend::core::entities::{language, resource_key, resource_value, user};
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::language_code::LanguageCode;
-use rust_backend::core::settings::error::AppError;
-use rust_backend::core::translation::Translation;
-use rust_backend::infrastructure::persistence::Q;
-use rust_backend::migrations::Migrator;
-use rust_backend::web::extensions::jwt;
-use rust_backend::web::middlewares::current_user::{AdminActor, CurrentUser};
-use rust_backend::web::startup::{self, AppState};
+use locknut::core::entities::{language, resource_key, resource_value, user};
+use locknut::core::enums::UserRole;
+use locknut::core::language_code::LanguageCode;
+use locknut::core::settings::error::AppError;
+use locknut::core::translation::Translation;
+use locknut::infrastructure::persistence::Q;
+use locknut::migrations::Migrator;
+use locknut::web::extensions::jwt;
+use locknut::web::middlewares::current_user::{AdminActor, CurrentUser};
+use locknut::web::startup::{self, AppState};
 
 // === Fixture values ============================================================
 

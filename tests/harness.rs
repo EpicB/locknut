@@ -18,8 +18,8 @@ mod common;
 use std::time::Duration;
 
 use chrono::Utc;
-use rust_backend::core::settings::config::DatabaseSettings;
-use rust_backend::infrastructure::persistence::connect;
+use locknut::core::settings::config::DatabaseSettings;
+use locknut::infrastructure::persistence::connect;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
     ExecResult, RuntimeErr, Statement, Value,

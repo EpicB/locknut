@@ -22,7 +22,7 @@ mod common;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use rust_backend::web::startup::{self, AppState};
+use locknut::web::startup::{self, AppState};
 use sea_orm::{DatabaseBackend, MockDatabase};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Error as WsError;

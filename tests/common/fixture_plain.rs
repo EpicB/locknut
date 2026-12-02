@@ -8,7 +8,7 @@
 //! macro with no clauses, so it gets [`RepositoryEntity`]'s defaults and none of the
 //! three markers.
 //!
-//! [`RepositoryEntity`]: rust_backend::infrastructure::persistence::RepositoryEntity
+//! [`RepositoryEntity`]: locknut::infrastructure::persistence::RepositoryEntity
 
 use sea_orm::entity::prelude::*;
 use sea_orm::sea_query::{ColumnDef, Table, TableCreateStatement};
@@ -32,7 +32,7 @@ pub enum Relation {}
 impl ActiveModelBehavior for ActiveModel {}
 
 // No clauses: defaults for every `RepositoryEntity` hook and none of the marker traits.
-rust_backend::impl_repository_entity!(Entity);
+locknut::impl_repository_entity!(Entity);
 
 /// The `CREATE TABLE fixture_plain` statement — two columns, built with the same
 /// `sea_query` builder a real migration uses (technical-spec §13).

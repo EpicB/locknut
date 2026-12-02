@@ -36,7 +36,7 @@
 //!
 //! Repositories are built with [`Repository::new`] over a [`DatabaseExecutor`] borrowing that
 //! transaction — the same constructor `UnitOfWork::repository` uses in production — never a
-//! [`RepositoryFactory`](rust_backend::infrastructure::persistence::RepositoryFactory), which owns a *different*, pooled
+//! [`RepositoryFactory`](locknut::infrastructure::persistence::RepositoryFactory), which owns a *different*, pooled
 //! connection that would not see this transaction's schema and whose writes would escape the
 //! rollback (the reasoning in `tests/user_repository.rs`).
 //!
@@ -86,10 +86,10 @@ use sea_orm::{
 };
 use sea_orm_migration::MigratorTrait;
 
-use rust_backend::core::entities::upload;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::{Q, Repository, RepositoryEntity};
-use rust_backend::migrations::Migrator;
+use locknut::core::entities::upload;
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::{Q, Repository, RepositoryEntity};
+use locknut::migrations::Migrator;
 
 // === Fixture values ============================================================
 

@@ -6,7 +6,7 @@ before any export code runs. Set, it adds one layer that turns each closed span 
 OpenTelemetry span and sends it as OTLP/HTTP protobuf to `<endpoint>/v1/traces`
 (observability-stack technical-spec §3).
 
-**That layer has its own filter, and it is an allowlist**: INFO and above from `rust_backend`
+**That layer has its own filter, and it is an allowlist**: INFO and above from `locknut`
 and `tower_http`, which admits the `request` span and the access line. A denylist would fail
 open for every dependency added later. With the allowlist, the export path's own crates
 (`hyper`, `reqwest`, `rustls`, `opentelemetry*`), ORM statements with their parameter values
@@ -73,7 +73,7 @@ global.
 
 > `let allow = Targets::new()`
 
-The bridge's own filter (§3.1). The request span is at `rust_backend::web::startup` and the access
+The bridge's own filter (§3.1). The request span is at `locknut::web::startup` and the access
 line at `tower_http::trace::on_response`, both INFO.
 
 > `let installed = match settings.log_format {`

@@ -90,12 +90,12 @@ services:
       # Go's default GC lets the heap double past live before collecting, which the 256 MB limit OOM-kills; the rest is plugins and page cache.
       GOMEMLIMIT: 160MiB
     volumes:
-      - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/rust-backend.yaml:ro
-      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/rust-backend.yaml:ro
-      - ./grafana/alert-rules.yaml:/etc/grafana/provisioning/alerting/rust-backend.yaml:ro
+      - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/locknut.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/locknut.yaml:ro
+      - ./grafana/alert-rules.yaml:/etc/grafana/provisioning/alerting/locknut.yaml:ro
       # The directory, not the dashboard file: a bind of a missing file would make
       # Docker create a directory in its place.
-      - ./grafana:/etc/grafana/dashboards/rust-backend:ro
+      - ./grafana:/etc/grafana/dashboards/locknut:ro
       - grafana-data:/var/lib/grafana
     ports:
       - "127.0.0.1:3300:3300"

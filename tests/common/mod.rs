@@ -37,25 +37,25 @@ use tokio::sync::{mpsc, watch};
 use tracing::Level;
 use tracing_subscriber::fmt::MakeWriter;
 
-use rust_backend::core::notifications::email::IEmailSender;
-use rust_backend::core::notifications::sms::ISmsSender;
-use rust_backend::core::services::general::auth::IAuthService;
-use rust_backend::core::services::general::localization::ILocalizationService;
-use rust_backend::core::services::general::rate_limit::IRateLimiter;
-use rust_backend::core::services::general::reference_data::IReferenceDataService;
-use rust_backend::core::services::general::upload::IUploadService;
-use rust_backend::core::services::general::user::IUserService;
-use rust_backend::core::settings::config::{
+use locknut::core::notifications::email::IEmailSender;
+use locknut::core::notifications::sms::ISmsSender;
+use locknut::core::services::general::auth::IAuthService;
+use locknut::core::services::general::localization::ILocalizationService;
+use locknut::core::services::general::rate_limit::IRateLimiter;
+use locknut::core::services::general::reference_data::IReferenceDataService;
+use locknut::core::services::general::upload::IUploadService;
+use locknut::core::services::general::user::IUserService;
+use locknut::core::settings::config::{
     AuthSettings, CorsSettings, DatabaseSettings, DocsSettings, Environment, LogFormat,
     ObservabilitySettings, RateLimitSettings, RealtimeSettings, RedisSettings, ServerSettings,
     Settings, SmsSettings, SmtpSettings, SmtpTls, UploadSettings, WorkerSettings,
 };
-use rust_backend::core::settings::error::AppError;
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::core::utilities::realtime::IRealtimePush;
-use rust_backend::infrastructure::persistence::RepositoryFactory;
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::web::startup::AppState;
+use locknut::core::settings::error::AppError;
+use locknut::core::settings::session::SessionContext;
+use locknut::core::utilities::realtime::IRealtimePush;
+use locknut::infrastructure::persistence::RepositoryFactory;
+use locknut::utilities::redis::RedisHandle;
+use locknut::web::startup::AppState;
 
 /// The connection target used when `TEST_DATABASE_URL` is absent or empty.
 ///
@@ -120,7 +120,7 @@ pub fn test_database_url() -> String {
 }
 
 /// [`test_database_url`] with a `search_path` of `schema` attached, for a process that
-/// cannot be handed a [`sea_orm::ConnectOptions`] — a spawned `rust-backend` child.
+/// cannot be handed a [`sea_orm::ConnectOptions`] — a spawned `locknut` child.
 ///
 /// sqlx reads the `options` query parameter and sends it as the connection's `options`
 /// startup packet, which Postgres applies exactly as `SET search_path` would — so the
@@ -276,7 +276,7 @@ pub fn mock_settings() -> Settings {
             username: String::new(),
             password: String::new(),
             from_address: "no-reply@example.com".to_owned(),
-            from_name: "rust-backend".to_owned(),
+            from_name: "locknut".to_owned(),
             tls: SmtpTls::None,
         },
         sms: SmsSettings {
@@ -317,8 +317,8 @@ pub fn mock_settings() -> Settings {
         },
         auth: AuthSettings {
             jwt_secret: TEST_JWT_SECRET.to_owned(),
-            jwt_issuer: "rust-backend".to_owned(),
-            jwt_audience: "rust-backend-spa".to_owned(),
+            jwt_issuer: "locknut".to_owned(),
+            jwt_audience: "locknut-spa".to_owned(),
             access_ttl_secs: 900,
             refresh_ttl_secs: 2_592_000,
             argon2_memory_kib: 19_456,
@@ -651,8 +651,8 @@ pub async fn app_state(
 /// Panics if the auth service or the SMS client cannot be built — both are boot-time
 /// construction failures, which are failed tests rather than skipped ones.
 ///
-/// [`AuthService::new`]: rust_backend::services::general::auth::AuthService::new
-/// [`SmsClient`]: rust_backend::infrastructure::notifications::SmsClient
+/// [`AuthService::new`]: locknut::services::general::auth::AuthService::new
+/// [`SmsClient`]: locknut::infrastructure::notifications::SmsClient
 pub async fn app_state_with_sender(
     settings: Settings,
     connection: DatabaseConnection,
@@ -684,12 +684,12 @@ pub async fn app_state_with_sender(
     // object the product never touched. (In `main.rs` they are the same map too, with the fanout
     // wrapped around it; the harness leaves the fanout out because it would want a live Redis, so
     // a push here reaches the map directly instead of going out through Redis and back.)
-    let registry = Arc::new(rust_backend::utilities::realtime::ConnectionRegistry::new(
+    let registry = Arc::new(locknut::utilities::realtime::ConnectionRegistry::new(
         &settings.realtime,
     ));
     let realtime: Arc<dyn IRealtimePush> = registry.clone();
     let auth: Arc<dyn IAuthService> = Arc::new(
-        rust_backend::services::general::auth::AuthService::new(
+        locknut::services::general::auth::AuthService::new(
             db.clone(),
             Arc::clone(&settings),
             sender,
@@ -699,10 +699,10 @@ pub async fn app_state_with_sender(
         .expect("build the test auth service"),
     );
     let users: Arc<dyn IUserService> = Arc::new(
-        rust_backend::services::general::user::UserService::new(db.clone()),
+        locknut::services::general::user::UserService::new(db.clone()),
     );
     let limiter: Arc<dyn IRateLimiter> = Arc::new(
-        rust_backend::services::general::rate_limit::RedisRateLimiter::new(
+        locknut::services::general::rate_limit::RedisRateLimiter::new(
             cache.clone(),
             Arc::clone(&settings),
         ),
@@ -711,7 +711,7 @@ pub async fn app_state_with_sender(
     // builds it: sync, infallible, and reading no settings, so a binary whose routes never touch
     // localization pays nothing for holding it (db-driven-i18n technical-spec §8).
     let localization: Arc<dyn ILocalizationService> = Arc::new(
-        rust_backend::services::general::localization::LocalizationService::new(
+        locknut::services::general::localization::LocalizationService::new(
             db.clone(),
             cache.clone(),
         ),
@@ -721,7 +721,7 @@ pub async fn app_state_with_sender(
     // through the cache as well as reading through it, so a suite driving an administrator route
     // against a [`tolerant_cache`] exercises the fail-open invalidation rather than skipping it.
     let reference_data: Arc<dyn IReferenceDataService> = Arc::new(
-        rust_backend::services::general::reference_data::ReferenceDataService::new(
+        locknut::services::general::reference_data::ReferenceDataService::new(
             db.clone(),
             cache.clone(),
         ),
@@ -732,7 +732,7 @@ pub async fn app_state_with_sender(
     // opened. `main.rs` creates and probes that directory at boot — this harness does not, so a
     // binary that does exercise the route creates it itself (file-upload technical-spec §11).
     let uploads: Arc<dyn IUploadService> =
-        Arc::new(rust_backend::services::general::upload::UploadService::new(
+        Arc::new(locknut::services::general::upload::UploadService::new(
             db.clone(),
             PathBuf::from(&settings.upload.directory),
         ));
@@ -747,7 +747,7 @@ pub async fn app_state_with_sender(
     // A binding of its own rather than the inline call the other six get, because `settings` is
     // moved into the struct literal below and this reads it.
     let sms: Arc<dyn ISmsSender> = Arc::new(
-        rust_backend::infrastructure::notifications::sms::client::SmsClient::build(&settings.sms)
+        locknut::infrastructure::notifications::sms::client::SmsClient::build(&settings.sms)
             .expect("build the test SMS client"),
     );
     // Never flipped by the harness: a state holding the sender is a channel that stays open, so
@@ -854,7 +854,7 @@ static LOGS: OnceLock<LogCapture> = OnceLock::new();
 ///    subscriber installed with `set_global_default` does not install the `tracing-log` bridge —
 ///    only `SubscriberInitExt::try_init` does, which is what `src/utilities/logging/telemetry.rs` uses in
 ///    production. So `reqwest`'s own lines reach the production subscriber (and are dropped
-///    there by its `info` filter, `config/production.toml`; the `info,rust_backend=debug` of
+///    there by its `info` filter, `config/production.toml`; the `info,locknut=debug` of
 ///    `config/default.toml` is the development default, and leaves third-party crates at `INFO`
 ///    too) and do not reach this one at all. That is technical-spec §13 hazard 2: raising a
 ///    third-party log level captures the SMS request body, and the mitigation is the comment on

@@ -61,8 +61,8 @@
 //! That same property is what makes "and no others" assertable at all — see [`Bystanders`].
 //!
 //! [`ConnectOptions::set_schema_search_path`]: sea_orm::ConnectOptions::set_schema_search_path
-//! [`RepositoryFactory`]: rust_backend::infrastructure::persistence::RepositoryFactory
-//! [`UnitOfWork`]: rust_backend::infrastructure::persistence::UnitOfWork
+//! [`RepositoryFactory`]: locknut::infrastructure::persistence::RepositoryFactory
+//! [`UnitOfWork`]: locknut::infrastructure::persistence::UnitOfWork
 
 mod common;
 
@@ -78,16 +78,16 @@ use sea_orm::{
 use sea_orm_migration::MigratorTrait;
 use tracing::Level;
 
-use rust_backend::core::entities::lookup;
-use rust_backend::core::enums::UserRole;
-use rust_backend::core::lookup_type::LookupType;
-use rust_backend::core::services::general::reference_data::IReferenceDataService;
-use rust_backend::core::settings::config::RedisSettings;
-use rust_backend::infrastructure::persistence::{Q, RepositoryFactory};
-use rust_backend::migrations::Migrator;
-use rust_backend::services::general::reference_data::ReferenceDataService;
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::web::middlewares::current_user::{AdminActor, CurrentUser};
+use locknut::core::entities::lookup;
+use locknut::core::enums::UserRole;
+use locknut::core::lookup_type::LookupType;
+use locknut::core::services::general::reference_data::IReferenceDataService;
+use locknut::core::settings::config::RedisSettings;
+use locknut::infrastructure::persistence::{Q, RepositoryFactory};
+use locknut::migrations::Migrator;
+use locknut::services::general::reference_data::ReferenceDataService;
+use locknut::utilities::redis::RedisHandle;
+use locknut::web::middlewares::current_user::{AdminActor, CurrentUser};
 
 // === Fixture values ============================================================
 

@@ -21,7 +21,7 @@ COPY src ./src
 # Cargo keys off mtime; without this it reuses the stub build above.
 RUN touch src/main.rs src/lib.rs \
     && cargo build --release \
-    && strip target/release/rust-backend
+    && strip target/release/locknut
 
 
 FROM debian:bookworm-slim AS runtime
@@ -36,7 +36,7 @@ RUN useradd --system --create-home --shell /usr/sbin/nologin --uid 10001 app
 
 WORKDIR /app
 
-COPY --from=builder /app/target/release/rust-backend /usr/local/bin/rust-backend
+COPY --from=builder /app/target/release/locknut /usr/local/bin/locknut
 # Settings::load reads these relative to the working directory.
 COPY config ./config
 
@@ -50,4 +50,4 @@ ENV RUN_ENV=production
 
 # No HEALTHCHECK: it would mean installing curl into a distro-slim image for
 # something every orchestrator already does better. Probe GET /health.
-ENTRYPOINT ["/usr/local/bin/rust-backend"]
+ENTRYPOINT ["/usr/local/bin/locknut"]

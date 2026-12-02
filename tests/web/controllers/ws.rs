@@ -31,38 +31,35 @@ fn the_carrier_is_read_from_the_header_that_brought_it() {
         ),
         (
             "the subprotocol carrier",
-            &[(&SEC_WEBSOCKET_PROTOCOL, "rust-backend.realtime.v1, a.b.c")],
+            &[(&SEC_WEBSOCKET_PROTOCOL, "locknut.realtime.v1, a.b.c")],
             Some("a.b.c"),
         ),
         (
             "the subprotocol carrier with no space after the comma",
-            &[(&SEC_WEBSOCKET_PROTOCOL, "rust-backend.realtime.v1,a.b.c")],
+            &[(&SEC_WEBSOCKET_PROTOCOL, "locknut.realtime.v1,a.b.c")],
             Some("a.b.c"),
         ),
         (
             "the subprotocol carrier with generous whitespace",
-            &[(
-                &SEC_WEBSOCKET_PROTOCOL,
-                "  rust-backend.realtime.v1 ,   a.b.c  ",
-            )],
+            &[(&SEC_WEBSOCKET_PROTOCOL, "  locknut.realtime.v1 ,   a.b.c  ")],
             Some("a.b.c"),
         ),
         (
             "the token offered before the name",
-            &[(&SEC_WEBSOCKET_PROTOCOL, "a.b.c, rust-backend.realtime.v1")],
+            &[(&SEC_WEBSOCKET_PROTOCOL, "a.b.c, locknut.realtime.v1")],
             Some("a.b.c"),
         ),
         (
             "the offer split across two header lines",
             &[
-                (&SEC_WEBSOCKET_PROTOCOL, "rust-backend.realtime.v1"),
+                (&SEC_WEBSOCKET_PROTOCOL, "locknut.realtime.v1"),
                 (&SEC_WEBSOCKET_PROTOCOL, "a.b.c"),
             ],
             Some("a.b.c"),
         ),
         (
             "the fixed name and nothing else",
-            &[(&SEC_WEBSOCKET_PROTOCOL, "rust-backend.realtime.v1")],
+            &[(&SEC_WEBSOCKET_PROTOCOL, "locknut.realtime.v1")],
             None,
         ),
         (
@@ -79,10 +76,7 @@ fn the_carrier_is_read_from_the_header_that_brought_it() {
             "authorization wins over a subprotocol offer",
             &[
                 (&AUTHORIZATION, "Bearer header.token"),
-                (
-                    &SEC_WEBSOCKET_PROTOCOL,
-                    "rust-backend.realtime.v1, offer.token",
-                ),
+                (&SEC_WEBSOCKET_PROTOCOL, "locknut.realtime.v1, offer.token"),
             ],
             Some("header.token"),
         ),
@@ -90,10 +84,7 @@ fn the_carrier_is_read_from_the_header_that_brought_it() {
             "a broken authorization does not fall through to the offer",
             &[
                 (&AUTHORIZATION, "Basic dXNlcjpwYXNz"),
-                (
-                    &SEC_WEBSOCKET_PROTOCOL,
-                    "rust-backend.realtime.v1, offer.token",
-                ),
+                (&SEC_WEBSOCKET_PROTOCOL, "locknut.realtime.v1, offer.token"),
             ],
             None,
         ),
@@ -118,7 +109,7 @@ fn the_carrier_is_read_from_the_header_that_brought_it() {
 fn the_fixed_name_is_never_returned_as_the_token() {
     let map = headers(&[(
         &SEC_WEBSOCKET_PROTOCOL,
-        "rust-backend.realtime.v1, rust-backend.realtime.v1",
+        "locknut.realtime.v1, locknut.realtime.v1",
     )]);
 
     assert!(

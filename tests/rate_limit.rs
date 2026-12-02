@@ -44,7 +44,7 @@
 //! the route census with them — the instrument that makes "which routes are rate-limited" a
 //! question with a written answer. Their block says the rest.
 //!
-//! [`RedisRateLimiter`]: rust_backend::services::general::rate_limit::RedisRateLimiter
+//! [`RedisRateLimiter`]: locknut::services::general::rate_limit::RedisRateLimiter
 //! [`MockDatabase`]: sea_orm::MockDatabase
 
 mod common;
@@ -60,14 +60,14 @@ use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
-use rust_backend::core::entities::user;
-use rust_backend::core::services::general::rate_limit::{Endpoint, IRateLimiter};
-use rust_backend::core::settings::config::Settings;
-use rust_backend::core::settings::error::AppError;
-use rust_backend::services::general::rate_limit::RedisRateLimiter;
-use rust_backend::utilities::redis::RedisHandle;
-use rust_backend::utilities::redis::operations::{BackoffKeys, BackoffPolicy};
-use rust_backend::web::startup;
+use locknut::core::entities::user;
+use locknut::core::services::general::rate_limit::{Endpoint, IRateLimiter};
+use locknut::core::settings::config::Settings;
+use locknut::core::settings::error::AppError;
+use locknut::services::general::rate_limit::RedisRateLimiter;
+use locknut::utilities::redis::RedisHandle;
+use locknut::utilities::redis::operations::{BackoffKeys, BackoffPolicy};
+use locknut::web::startup;
 use sea_orm::{DatabaseBackend, MockDatabase};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Error as WsError;

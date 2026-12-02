@@ -36,8 +36,8 @@ use sea_orm::{ActiveValue::Set, ConnectionTrait};
 use tracing::Level;
 use tracing_subscriber::fmt::MakeWriter;
 
-use rust_backend::core::settings::session::SessionContext;
-use rust_backend::infrastructure::persistence::{Q, RepositoryFactory};
+use locknut::core::settings::session::SessionContext;
+use locknut::infrastructure::persistence::{Q, RepositoryFactory};
 
 mod common;
 

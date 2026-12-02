@@ -48,7 +48,7 @@ processors:
   resource/service:
     attributes:
       - key: service.name
-        value: rust-backend
+        value: locknut
         action: upsert
 
   batch:
